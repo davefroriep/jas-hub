@@ -48,6 +48,10 @@ function isLiveActiveForDay(val, dayStr) {
   return val.active === true || Number(val.order) > 0 || Number(val.driftMin) !== 0;
 }
 
+function countTeamsUntil(dateStr, liveOrder, targetOrder) {
+  return ENTRIES.filter(x => x.date === dateStr && !x.is_break && x.order > liveOrder && x.order <= targetOrder).length;
+}
+
 function setMsg(text, isErr = false) {
   const el = $("admin-msg");
   el.textContent = text;
@@ -76,7 +80,7 @@ function renderHero() {
     $("admin-hero-drift").textContent = "Off / Printed Schedule (±0m)";
     $("admin-hero-sub").textContent = otherDayActive
       ? `Note: Live broadcast is currently set for ${liveState.date} (${liveState.driftMin >= 0 ? "+" : ""}${liveState.driftMin}m).`
-      : "Tap +1m / +5m / -5m or On Time below to broadcast live to all moms.";
+      : "Tap +1m / +5m / -5m or On Time below to broadcast live to production.";
     $("btn-clear-order-only").style.display = "none";
     return;
   }
@@ -86,7 +90,7 @@ function renderHero() {
   const ageMin = liveState.updatedAt ? Math.max(0, Math.round((Date.now() - liveState.updatedAt) / 60000)) : 0;
   const ageTxt = ageMin === 0 ? "just now" : `${ageMin}m ago`;
 
-  $("admin-mode-label").textContent = "🟢 Broadcasting Live to All Parents";
+  $("admin-mode-label").textContent = "🟢 Broadcasting Live to Production";
   $("admin-sync-age").textContent = `Updated ${ageTxt}`;
   $("admin-sync-age").className = "drift-pill " + (d > 2 ? "late" : (d < -2 ? "early" : ""));
 
@@ -110,6 +114,7 @@ function renderHero() {
 function renderJasPreview() {
   const active = isLiveActiveForDay(liveState, selectedDay);
   const d = active ? Number(liveState.driftMin || 0) : 0;
+  const liveOrder = active ? Number(liveState.order || 0) : 0;
   const jasRows = ENTRIES.filter(e => e.date === selectedDay && e.is_jas)
     .sort((a, b) => a.order - b.order);
 
@@ -125,10 +130,30 @@ function renderJasPreview() {
     const estWu = getAdjustedTime(e.warmup_checkin, d);
     const estMat = getAdjustedTime(e.compete, d);
     const isFam = e.team === "Sea Witches" || e.team === "Kryptonite";
+
+    let rowCls = "jas-preview-row";
+    let statusBadge = "";
+    if (liveOrder > 0) {
+      if (e.order < liveOrder) {
+        rowCls += " is-past";
+        statusBadge = `<span class="pv-badge done">✓ Done</span>`;
+      } else if (e.order === liveOrder) {
+        rowCls += " is-now";
+        statusBadge = `<span class="pv-badge now">🔥 ON MAT</span>`;
+      } else {
+        const tAway = countTeamsUntil(selectedDay, liveOrder, e.order);
+        if (tAway === 1) {
+          statusBadge = `<span class="pv-badge urgent">🚨 On Deck</span>`;
+        } else {
+          statusBadge = `<span class="pv-badge ${tAway <= 6 ? "urgent" : ""}">⏳ ${tAway} away</span>`;
+        }
+      }
+    }
+
     return `
-      <div class="jas-preview-row">
+      <div class="${rowCls}">
         <div>
-          <div style="font-weight:800; color:${isFam ? "#fde68a" : "#fff"};">${isFam ? "⭐ " : ""}${e.team}</div>
+          <div style="font-weight:800; color:${isFam ? "#fde68a" : "#fff"};">${isFam ? "⭐ " : ""}${e.team}${statusBadge}</div>
           <div style="font-size:0.65rem; color:var(--text-dim);">#${e.order} • ${e.awards_time || "TBD"}</div>
         </div>
         <div style="color:#fde68a; font-weight:700;">${e.coach_meet_time || "TBD"}</div>
@@ -254,8 +279,9 @@ function pinRoutineOnMat(orderNum) {
   const entry = ENTRIES.find(e => e.date === selectedDay && e.order === orderNum);
   if (!entry) return;
 
+  const isCompDay = getTodayIso() === selectedDay;
   let driftMin = 0;
-  if (getTodayIso() === selectedDay) {
+  if (isCompDay) {
     const now = new Date();
     const nowMins = now.getHours() * 60 + now.getMinutes();
     const schedMins = parseMinutes(entry.compete);
@@ -264,9 +290,10 @@ function pinRoutineOnMat(orderNum) {
     driftMin = Number(liveState.driftMin || 0);
   }
 
+  const note = isCompDay ? "" : " (auto clock-drift activates on comp day)";
   pushLivePayload(
     { active: true, order: orderNum, date: selectedDay, driftMin },
-    `Pinned #${orderNum} (${entry.program}${entry.team ? " " + entry.team : ""}) • ${driftMin >= 0 ? "+" : ""}${driftMin}m`
+    `Pinned #${orderNum} (${entry.program}${entry.team ? " " + entry.team : ""}) • ${driftMin >= 0 ? "+" : ""}${driftMin}m${note}`
   );
 }
 
@@ -304,7 +331,7 @@ $("btn-on-time").addEventListener("click", () => {
 $("btn-clear-live").addEventListener("click", () => {
   pushLivePayload(
     { active: false, order: 0, date: selectedDay, driftMin: 0 },
-    "Cleared live broadcast — moms see printed FINAL schedule."
+    "Cleared live broadcast — production shows printed FINAL schedule."
   );
 });
 

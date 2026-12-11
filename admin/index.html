@@ -164,6 +164,38 @@
       font-weight: 800;
       padding-top: 0;
     }
+    .jas-preview-row.is-past {
+      opacity: 0.45;
+    }
+    .jas-preview-row.is-now {
+      background: rgba(34, 197, 94, 0.14);
+      border-radius: 7px;
+      padding: 7px 6px;
+      margin: 0 -6px;
+    }
+    .pv-badge {
+      display: inline-block;
+      margin-left: 4px;
+      padding: 1px 5px;
+      border-radius: 999px;
+      font-size: 0.61rem;
+      font-weight: 800;
+      background: rgba(20, 184, 166, 0.16);
+      color: #5eead4;
+      vertical-align: middle;
+    }
+    .pv-badge.urgent {
+      background: rgba(245, 158, 11, 0.22);
+      color: #fcd34d;
+    }
+    .pv-badge.now {
+      background: rgba(34, 197, 94, 0.24);
+      color: #86efac;
+    }
+    .pv-badge.done {
+      background: rgba(148, 163, 184, 0.16);
+      color: var(--text-dim);
+    }
     .routine-scroll {
       margin-top: 8px;
       max-height: 360px;
@@ -201,7 +233,7 @@
         <span id="admin-sync-age" class="drift-pill">Loading...</span>
       </div>
       <div id="admin-hero-drift" class="admin-hero-drift">Schedule Mode (±0m)</div>
-      <div id="admin-hero-sub" class="admin-hero-sub">No active live override — moms see printed FINAL schedule times.</div>
+      <div id="admin-hero-sub" class="admin-hero-sub">No active live override — production shows printed FINAL schedule times.</div>
     </section>
 
     <section class="admin-card">
@@ -234,7 +266,7 @@
 
     <section class="admin-card">
       <div class="admin-card-title">
-        <span>⭐ JAS Preview (What Moms See)</span>
+        <span>📺 Production View</span>
         <span id="jas-preview-day-lbl" style="font-size:0.68rem; color:var(--text-dim); text-transform:none;">SAT Dec 12</span>
       </div>
       <div id="jas-preview-list"></div>
@@ -254,7 +286,7 @@
 
     <footer class="rev-footer">
       <div>Jersey All Stars (Toms River, NJ) — Unlisted Admin Controller</div>
-      <div style="margin-top:4px; font-weight:700; color:var(--text-muted);">Rev v1.9 — 2026-12-11 14:27</div>
+      <div style="margin-top:4px; font-weight:700; color:var(--text-muted);">Rev v1.10 — 2026-12-11 14:34</div>
     </footer>
   </div>
 
