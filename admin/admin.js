@@ -1,0 +1,341 @@
+const RTDB_BASE = "https://jersey-all-stars-default-rtdb.firebaseio.com";
+
+function getTodayIso() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
+let APP_DATA = null;
+let EVENT = null;
+let ENTRIES = [];
+let selectedDay = getTodayIso() === "2026-12-13" ? "2026-12-13" : "2026-12-12";
+let liveState = null;
+
+const $ = id => document.getElementById(id);
+
+function parseMinutes(tStr) {
+  if (!tStr) return null;
+  const m = tStr.trim().match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*([AP]M)$/i);
+  if (!m) return null;
+  let hh = Number(m[1]);
+  const mm = Number(m[2]);
+  const ap = m[3].toUpperCase();
+  if (ap === "PM" && hh !== 12) hh += 12;
+  if (ap === "AM" && hh === 12) hh = 0;
+  return hh * 60 + mm;
+}
+
+function formatMinutes(totalMin) {
+  if (totalMin === null || totalMin === undefined) return "—";
+  let m = ((Math.round(totalMin) % 1440) + 1440) % 1440;
+  let hh = Math.floor(m / 60);
+  const mm = m % 60;
+  const ap = hh >= 12 ? "PM" : "AM";
+  hh = hh % 12;
+  if (hh === 0) hh = 12;
+  return `${hh}:${String(mm).padStart(2, "0")} ${ap}`;
+}
+
+function getAdjustedTime(schedStr, driftMin) {
+  if (!driftMin) return null;
+  const base = parseMinutes(schedStr);
+  if (base === null) return null;
+  return formatMinutes(base + driftMin);
+}
+
+function isLiveActiveForDay(val, dayStr) {
+  if (!val || val.date !== dayStr || val.active === false) return false;
+  return val.active === true || Number(val.order) > 0 || Number(val.driftMin) !== 0;
+}
+
+function setMsg(text, isErr = false) {
+  const el = $("admin-msg");
+  el.textContent = text;
+  el.classList.toggle("err", isErr);
+}
+
+function syncDayTabs() {
+  document.querySelectorAll(".day-tab").forEach(b => {
+    b.classList.toggle("active", b.dataset.date === selectedDay);
+  });
+  $("jas-preview-day-lbl").textContent = selectedDay === "2026-12-12" ? "SAT Dec 12" : "SUN Dec 13";
+}
+
+function renderHero() {
+  const hero = $("admin-hero");
+  const active = isLiveActiveForDay(liveState, selectedDay);
+  const otherDayActive = liveState && liveState.active !== false && liveState.date && liveState.date !== selectedDay &&
+    (liveState.active === true || Number(liveState.order) > 0 || Number(liveState.driftMin) !== 0);
+
+  hero.classList.toggle("is-active", active);
+
+  if (!active) {
+    $("admin-mode-label").textContent = "📡 Hall C Live Status (Off)";
+    $("admin-sync-age").textContent = "Schedule Mode";
+    $("admin-sync-age").className = "drift-pill";
+    $("admin-hero-drift").textContent = "Off / Printed Schedule (±0m)";
+    $("admin-hero-sub").textContent = otherDayActive
+      ? `Note: Live broadcast is currently set for ${liveState.date} (${liveState.driftMin >= 0 ? "+" : ""}${liveState.driftMin}m).`
+      : "Tap +1m / +5m / -5m or On Time below to broadcast live to all moms.";
+    $("btn-clear-order-only").style.display = "none";
+    return;
+  }
+
+  const d = Number(liveState.driftMin || 0);
+  const ord = Number(liveState.order || 0);
+  const ageMin = liveState.updatedAt ? Math.max(0, Math.round((Date.now() - liveState.updatedAt) / 60000)) : 0;
+  const ageTxt = ageMin === 0 ? "just now" : `${ageMin}m ago`;
+
+  $("admin-mode-label").textContent = "🟢 Broadcasting Live to All Parents";
+  $("admin-sync-age").textContent = `Updated ${ageTxt}`;
+  $("admin-sync-age").className = "drift-pill " + (d > 2 ? "late" : (d < -2 ? "early" : ""));
+
+  if (d > 0) $("admin-hero-drift").textContent = `+${d}m Behind Schedule`;
+  else if (d < 0) $("admin-hero-drift").textContent = `${Math.abs(d)}m Ahead of Schedule`;
+  else $("admin-hero-drift").textContent = "Confirmed On Time (±0m)";
+
+  if (ord > 0) {
+    const entry = ENTRIES.find(e => e.date === selectedDay && e.order === ord);
+    const who = entry ? `${entry.program}${entry.team ? " — " + entry.team : ""}` : `Order #${ord}`;
+    $("admin-hero-sub").textContent = `Pinned On Mat: #${ord} ${who}`;
+    $("btn-clear-order-only").style.display = "inline-block";
+  } else {
+    $("admin-hero-sub").textContent = "Pure +/- time mode (no specific routine pinned).";
+    $("btn-clear-order-only").style.display = "none";
+  }
+
+  $("exact-drift-input").value = String(d);
+}
+
+function renderJasPreview() {
+  const active = isLiveActiveForDay(liveState, selectedDay);
+  const d = active ? Number(liveState.driftMin || 0) : 0;
+  const jasRows = ENTRIES.filter(e => e.date === selectedDay && e.is_jas)
+    .sort((a, b) => a.order - b.order);
+
+  const hdr = `
+    <div class="jas-preview-row jas-preview-hdr">
+      <span>Team</span>
+      <span>Arrival</span>
+      <span>WU</span>
+      <span>ON MAT</span>
+    </div>`;
+
+  const body = jasRows.map(e => {
+    const estWu = getAdjustedTime(e.warmup_checkin, d);
+    const estMat = getAdjustedTime(e.compete, d);
+    const isFam = e.team === "Sea Witches" || e.team === "Kryptonite";
+    return `
+      <div class="jas-preview-row">
+        <div>
+          <div style="font-weight:800; color:${isFam ? "#fde68a" : "#fff"};">${isFam ? "⭐ " : ""}${e.team}</div>
+          <div style="font-size:0.65rem; color:var(--text-dim);">#${e.order} • ${e.awards_time || "TBD"}</div>
+        </div>
+        <div style="color:#fde68a; font-weight:700;">${e.coach_meet_time || "TBD"}</div>
+        <div>
+          <div style="font-weight:700;">${e.warmup_checkin}</div>
+          ${estWu ? `<div style="color:#fbbf24; font-size:0.67rem; font-weight:700;">~${estWu}</div>` : ""}
+        </div>
+        <div>
+          <div style="font-weight:800; color:#5eead4;">${e.compete}</div>
+          ${estMat ? `<div style="color:#fbbf24; font-size:0.68rem; font-weight:800;">~${estMat}</div>` : ""}
+        </div>
+      </div>`;
+  }).join("");
+
+  $("jas-preview-list").innerHTML = hdr + body;
+}
+
+function renderRoutinePicker() {
+  const q = ($("admin-search").value || "").trim().toLowerCase();
+  const qDigits = q.replace(/^#/, "");
+  const active = isLiveActiveForDay(liveState, selectedDay);
+  const liveOrder = active ? Number(liveState.order || 0) : 0;
+  const d = active ? Number(liveState.driftMin || 0) : 0;
+
+  let rows = ENTRIES.filter(e => e.date === selectedDay && !e.is_break);
+  if (q) {
+    rows = rows.filter(e =>
+      String(e.order) === qDigits ||
+      String(e.order).includes(q) ||
+      (e.program && e.program.toLowerCase().includes(q)) ||
+      (e.team && e.team.toLowerCase().includes(q)) ||
+      (e.division && e.division.toLowerCase().includes(q))
+    );
+  }
+
+  $("admin-routine-list").innerHTML = rows.map(e => {
+    const isNow = liveOrder === e.order;
+    const est = getAdjustedTime(e.compete, d);
+    let cls = "feed-row";
+    if (e.is_jas) cls += " jas-row";
+    if (isNow) cls += " live-now-row";
+    return `
+      <div class="${cls}">
+        <div class="fr-time">
+          <div class="fr-sched">${e.compete}</div>
+          ${est ? `<div class="fr-est">~${est}</div>` : ""}
+          <div class="fr-order">#${e.order}</div>
+        </div>
+        <div class="fr-body">
+          <div class="fr-title">${e.is_jas ? "★ " : ""}${e.program}${e.team ? " — " + e.team : ""}</div>
+          <div class="fr-sub">${e.division}</div>
+        </div>
+        <button type="button" class="spot-btn" data-pin-order="${e.order}">${isNow ? "✓ On Mat" : "📍 On Mat"}</button>
+      </div>
+    `;
+  }).join("");
+
+  document.querySelectorAll("[data-pin-order]").forEach(btn => {
+    btn.addEventListener("click", () => pinRoutineOnMat(Number(btn.dataset.pinOrder)));
+  });
+}
+
+function renderAll() {
+  renderHero();
+  renderJasPreview();
+  renderRoutinePicker();
+}
+
+async function fetchLiveState() {
+  if (!APP_DATA) return;
+  try {
+    const url = `${RTDB_BASE}/jas2027_live/${APP_DATA.active_event_id}/hall_c.json`;
+    const resp = await fetch(url, { cache: "no-store" });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    liveState = await resp.json();
+    renderAll();
+  } catch (err) {
+    setMsg(`Sync warning: ${err.message}`, true);
+  }
+}
+
+async function pushLivePayload(payload, confirmText) {
+  if (!APP_DATA) return;
+  const clampedDrift = Math.max(-180, Math.min(240, Math.round(Number(payload.driftMin || 0))));
+  const cleanPayload = {
+    active: Boolean(payload.active),
+    order: Math.max(0, Math.min(600, Math.round(Number(payload.order || 0)))),
+    date: String(payload.date || selectedDay),
+    driftMin: clampedDrift,
+    updatedAt: Date.now()
+  };
+
+  setMsg("Pushing update...");
+  try {
+    const url = `${RTDB_BASE}/jas2027_live/${APP_DATA.active_event_id}/hall_c.json`;
+    const resp = await fetch(url, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(cleanPayload)
+    });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    liveState = await resp.json();
+    renderAll();
+    setMsg(confirmText || `Saved (${clampedDrift >= 0 ? "+" : ""}${clampedDrift}m)`);
+  } catch (err) {
+    setMsg(`Push failed: ${err.message}`, true);
+  }
+}
+
+function nudgeDrift(delta) {
+  const sameDayActive = isLiveActiveForDay(liveState, selectedDay);
+  const currentDrift = sameDayActive ? Number(liveState.driftMin || 0) : 0;
+  const currentOrder = sameDayActive ? Number(liveState.order || 0) : 0;
+  const nextDrift = Math.max(-180, Math.min(240, currentDrift + delta));
+  const sign = nextDrift > 0 ? "+" : "";
+  pushLivePayload(
+    { active: true, order: currentOrder, date: selectedDay, driftMin: nextDrift },
+    `Live updated: ${sign}${nextDrift}m`
+  );
+}
+
+function pinRoutineOnMat(orderNum) {
+  const entry = ENTRIES.find(e => e.date === selectedDay && e.order === orderNum);
+  if (!entry) return;
+
+  let driftMin = 0;
+  if (getTodayIso() === selectedDay) {
+    const now = new Date();
+    const nowMins = now.getHours() * 60 + now.getMinutes();
+    const schedMins = parseMinutes(entry.compete);
+    if (schedMins !== null) driftMin = nowMins - schedMins;
+  } else if (isLiveActiveForDay(liveState, selectedDay)) {
+    driftMin = Number(liveState.driftMin || 0);
+  }
+
+  pushLivePayload(
+    { active: true, order: orderNum, date: selectedDay, driftMin },
+    `Pinned #${orderNum} (${entry.program}${entry.team ? " " + entry.team : ""}) • ${driftMin >= 0 ? "+" : ""}${driftMin}m`
+  );
+}
+
+async function init() {
+  const resp = await fetch("../data/app_data.json");
+  APP_DATA = await resp.json();
+  EVENT = APP_DATA.events[APP_DATA.active_event_id];
+  ENTRIES = EVENT.entries;
+  syncDayTabs();
+  renderAll();
+  await fetchLiveState();
+}
+
+document.querySelectorAll(".day-tab").forEach(btn => {
+  btn.addEventListener("click", () => {
+    selectedDay = btn.dataset.date;
+    syncDayTabs();
+    renderAll();
+  });
+});
+
+document.querySelectorAll("[data-nudge]").forEach(btn => {
+  btn.addEventListener("click", () => nudgeDrift(Number(btn.dataset.nudge)));
+});
+
+$("btn-on-time").addEventListener("click", () => {
+  const sameDayActive = isLiveActiveForDay(liveState, selectedDay);
+  const currentOrder = sameDayActive ? Number(liveState.order || 0) : 0;
+  pushLivePayload(
+    { active: true, order: currentOrder, date: selectedDay, driftMin: 0 },
+    "Broadcasted: On Time (±0m)"
+  );
+});
+
+$("btn-clear-live").addEventListener("click", () => {
+  pushLivePayload(
+    { active: false, order: 0, date: selectedDay, driftMin: 0 },
+    "Cleared live broadcast — moms see printed FINAL schedule."
+  );
+});
+
+$("btn-set-exact").addEventListener("click", () => {
+  const raw = $("exact-drift-input").value;
+  if (raw === "" || Number.isNaN(Number(raw))) {
+    setMsg("Enter a number of minutes (e.g. 12 or -5).", true);
+    return;
+  }
+  const val = Math.max(-180, Math.min(240, Math.round(Number(raw))));
+  const sameDayActive = isLiveActiveForDay(liveState, selectedDay);
+  const currentOrder = sameDayActive ? Number(liveState.order || 0) : 0;
+  pushLivePayload(
+    { active: true, order: currentOrder, date: selectedDay, driftMin: val },
+    `Live set to exact ${val >= 0 ? "+" : ""}${val}m`
+  );
+});
+
+$("btn-clear-order-only").addEventListener("click", () => {
+  const d = isLiveActiveForDay(liveState, selectedDay) ? Number(liveState.driftMin || 0) : 0;
+  pushLivePayload(
+    { active: true, order: 0, date: selectedDay, driftMin: d },
+    `Cleared routine pin — keeping ${d >= 0 ? "+" : ""}${d}m drift.`
+  );
+});
+
+$("btn-admin-refresh").addEventListener("click", () => {
+  setMsg("Syncing...");
+  fetchLiveState().then(() => setMsg("Synced from Firebase."));
+});
+
+$("admin-search").addEventListener("input", renderRoutinePicker);
+
+init();

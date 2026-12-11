@@ -1,6 +1,3 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import { getDatabase, ref, onValue, set } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-database.js";
-
 // Register Offline-First Service Worker + Seamless Auto-Refresh on Version Bump
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
@@ -18,13 +15,14 @@ if ("serviceWorker" in navigator) {
   });
 }
 
+const RTDB_BASE = "https://jersey-all-stars-default-rtdb.firebaseio.com";
+
 // Local Storage Keys
 const LS_STARRED = "jas2027_starred_teams";
 const LS_TIER = "jas2027_focus_tier";
 const LS_VIEW_MODE = "jas2027_view_mode";
 const LS_SETUP_DONE = "jas2027_setup_seen";
 const LS_LAST_LIVE = "jas2027_last_live_cache";
-const LS_SPOTTER_SESSION = "jas2027_spotter_session";
 
 const TIER_DESCRIPTIONS = {
   1: "1 • My Kid's Team(s) Only",
@@ -33,20 +31,23 @@ const TIER_DESCRIPTIONS = {
   4: "4 • My Teams + JAS + All JAS Divisions' Rivals"
 };
 
+function getTodayIso() {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
 let APP_DATA = null;
 let EVENT = null;
 let ENTRIES = [];
-let currentDay = "2026-12-12";
+let currentDay = getTodayIso() === "2026-12-13" ? "2026-12-13" : "2026-12-12";
 let currentViewMode = localStorage.getItem(LS_VIEW_MODE) === "full" ? "full" : "hub";
 let currentTier = Number(localStorage.getItem(LS_TIER) || 3);
 let currentQuickFilter = "all"; // 'all' | 'jas' | 'rivals'
 let starredTeams = JSON.parse(localStorage.getItem(LS_STARRED) || "[]");
 
-// Live / Sim State: { order, date, driftMin, updatedAt, mode: 'cloud' | 'sim' }
+// Live State: { active, order, date, driftMin, updatedAt }
 let cloudLiveState = JSON.parse(localStorage.getItem(LS_LAST_LIVE) || "null");
-let simLiveState = null;
-let spotterSessionId = localStorage.getItem(LS_SPOTTER_SESSION) || null;
-let db = null;
+let pollTimer = null;
 
 const $ = id => document.getElementById(id);
 
@@ -73,9 +74,13 @@ function formatMinutes(totalMin) {
   return `${hh}:${String(mm).padStart(2, "0")} ${ap}`;
 }
 
+function isLiveActive(val, dayStr) {
+  if (!val || val.date !== dayStr || val.active === false) return false;
+  return val.active === true || Number(val.order) > 0 || Number(val.driftMin) !== 0;
+}
+
 function getActiveLive() {
-  if (simLiveState && simLiveState.date === currentDay) return simLiveState;
-  if (cloudLiveState && cloudLiveState.date === currentDay) return cloudLiveState;
+  if (isLiveActive(cloudLiveState, currentDay)) return cloudLiveState;
   return null;
 }
 
@@ -96,9 +101,10 @@ function formatDuration(mins) {
   return rem === 0 ? `${h}h` : `${h}h ${rem}m`;
 }
 
-function getTodayIso() {
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+function formatAge(updatedAt) {
+  if (!updatedAt) return "just now";
+  const ageMin = Math.max(0, Math.round((Date.now() - updatedAt) / 60000));
+  return ageMin === 0 ? "just now" : `${ageMin}m ago`;
 }
 
 function countTeamsBefore(dateStr, targetOrder) {
@@ -109,37 +115,34 @@ function countTeamsUntil(dateStr, liveOrder, targetOrder) {
   return ENTRIES.filter(x => x.date === dateStr && !x.is_break && x.order > liveOrder && x.order <= targetOrder).length;
 }
 
-function countClockTeamsUntil(dateStr, nowMins, targetOrder) {
-  return ENTRIES.filter(x => x.date === dateStr && !x.is_break && (parseMinutes(x.compete) ?? 0) >= nowMins && x.order <= targetOrder).length;
+function countClockTeamsUntil(dateStr, effectiveSchedMins, targetOrder) {
+  return ENTRIES.filter(x => x.date === dateStr && !x.is_break && (parseMinutes(x.compete) ?? 0) >= effectiveSchedMins && x.order <= targetOrder).length;
 }
 
 function getRemainingMinutesToEntry(targetEntry, live) {
   const targetMin = parseMinutes(targetEntry.compete);
   if (targetMin === null) return null;
-  if (live && live.order) {
-    const curEntry = ENTRIES.find(x => x.date === targetEntry.date && x.order === live.order);
-    if (getTodayIso() === targetEntry.date && live.mode === "cloud") {
+  const isToday = getTodayIso() === targetEntry.date;
+  if (live) {
+    if (isToday) {
       const estTarget = targetMin + (live.driftMin || 0);
       const now = new Date();
       const nowMins = now.getHours() * 60 + now.getMinutes();
       return Math.max(0, estTarget - nowMins);
     }
-    if (curEntry) {
-      const curMin = parseMinutes(curEntry.compete);
-      if (curMin !== null) return Math.max(0, targetMin - curMin);
+    if (live.order > 0) {
+      const curEntry = ENTRIES.find(x => x.date === targetEntry.date && x.order === live.order);
+      if (curEntry) {
+        const curMin = parseMinutes(curEntry.compete);
+        if (curMin !== null) return Math.max(0, targetMin - curMin);
+      }
     }
-  } else if (getTodayIso() === targetEntry.date) {
+  } else if (isToday) {
     const now = new Date();
     const nowMins = now.getHours() * 60 + now.getMinutes();
     return targetMin > nowMins ? (targetMin - nowMins) : null;
   }
   return null;
-}
-
-async function sha256Hex(str) {
-  const buf = new TextEncoder().encode(str);
-  const digest = await crypto.subtle.digest("SHA-256", buf);
-  return Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, "0")).join("");
 }
 
 async function loadData() {
@@ -149,7 +152,15 @@ async function loadData() {
   EVENT = APP_DATA.events[evId];
   ENTRIES = EVENT.entries;
 
+  const satCount = ENTRIES.filter(e => e.date === "2026-12-12").length;
+  const sunCount = ENTRIES.filter(e => e.date === "2026-12-13").length;
   $("full-total-pill").textContent = String(ENTRIES.length);
+  if ($("sat-tab-cnt")) $("sat-tab-cnt").textContent = `(${satCount})`;
+  if ($("sun-tab-cnt")) $("sun-tab-cnt").textContent = `(${sunCount})`;
+  if ($("ev-name")) $("ev-name").textContent = EVENT.event_name;
+  if ($("ev-basis") && EVENT.version) {
+    $("ev-basis").textContent = `📄 ${EVENT.version}`;
+  }
 
   // Show team picker automatically on very first visit so parents see customization
   if (!localStorage.getItem(LS_SETUP_DONE)) {
@@ -162,8 +173,9 @@ async function loadData() {
   syncViewModeUI();
   syncTierButtons();
   syncDayTabsUI();
+  updateConnectionChip();
   renderAll();
-  initFirebase();
+  startLivePolling();
 }
 
 function setViewMode(mode, scrollTop = true) {
@@ -219,6 +231,18 @@ function syncTierButtons() {
   $("tier-desc").textContent = TIER_DESCRIPTIONS[currentTier] || "";
 }
 
+function updateConnectionChip(err = false) {
+  const chip = $("conn-chip");
+  const live = getActiveLive();
+  if (live) {
+    chip.classList.add("live");
+    $("conn-text").textContent = err ? "Live (Cached)" : "Live Pulse";
+  } else {
+    chip.classList.remove("live");
+    $("conn-text").textContent = navigator.onLine && !err ? "Online • Cached" : "Offline Ready";
+  }
+}
+
 function renderLiveStrip() {
   const live = getActiveLive();
   const strip = $("live-strip");
@@ -231,11 +255,11 @@ function renderLiveStrip() {
   const dayJas = ENTRIES.filter(e => e.date === currentDay && e.is_jas)
     .sort((a, b) => a.order - b.order);
 
-  if (!live || !live.order) {
+  if (!live) {
     $("live-strip-label").textContent = "📡 Hall C Stage Pulse";
     pill.textContent = "Schedule Mode (±0m)";
-    $("live-stage-main").textContent = "No live mat check-in active for this day yet";
-    $("live-stage-sub").textContent = "Works 100% offline • Tap 📍 Spotter to test live drift or check in a routine.";
+    $("live-stage-main").textContent = "Running on printed FINAL schedule";
+    $("live-stage-sub").textContent = `All ${ENTRIES.length} routines & JAS coach times cached offline on your phone.`;
 
     if (getTodayIso() === currentDay) {
       const now = new Date();
@@ -260,16 +284,17 @@ function renderLiveStrip() {
     return;
   }
 
-  const entry = ENTRIES.find(e => e.date === currentDay && e.order === live.order);
-  const d = live.driftMin || 0;
+  const d = Number(live.driftMin || 0);
   const driftTxt = d > 0 ? `+${d}m behind` : (d < 0 ? `${d}m ahead` : "On time (±0m)");
   if (d > 2) pill.classList.add("late");
   else if (d < -2) pill.classList.add("early");
   pill.textContent = `Hall C: ${driftTxt}`;
 
-  const ageMin = live.updatedAt ? Math.max(0, Math.round((Date.now() - live.updatedAt) / 60000)) : 0;
-  const modeTag = live.mode === "sim" ? "🧪 LOCAL ALPHA PREVIEW" : `🟢 LIVE HALL PULSE (${ageMin === 0 ? "just now" : ageMin + "m ago"})`;
-  $("live-strip-label").textContent = modeTag;
+  const ageTxt = formatAge(live.updatedAt);
+  $("live-strip-label").textContent = `🟢 LIVE HALL PULSE (${ageTxt})`;
+
+  const hasOrder = Number(live.order) > 0;
+  const entry = hasOrder ? ENTRIES.find(e => e.date === currentDay && e.order === Number(live.order)) : null;
 
   if (entry) {
     strip.classList.add(entry.is_jas ? "is-jas-stage" : "is-live");
@@ -278,35 +303,66 @@ function renderLiveStrip() {
     $("live-stage-sub").textContent = `${entry.division} • Panel ${entry.panel || "—"} • Scheduled ${entry.compete}`;
   } else {
     strip.classList.add("is-live");
-    $("live-stage-main").textContent = `Order #${live.order} On Mat`;
-    $("live-stage-sub").textContent = `All upcoming times adjusted by ${driftTxt}.`;
+    if (d > 0) {
+      $("live-stage-main").textContent = `Hall C Running +${d}m Behind Schedule`;
+    } else if (d < 0) {
+      $("live-stage-main").textContent = `Hall C Running ${Math.abs(d)}m Ahead of Schedule`;
+    } else {
+      $("live-stage-main").textContent = "Hall C Confirmed On Schedule (±0m)";
+    }
+    $("live-stage-sub").textContent = d !== 0
+      ? "All upcoming warm-up, full floor & mat times adjusted automatically."
+      : "All teams running on printed FINAL schedule times.";
   }
 
-  const onMatJas = dayJas.find(j => j.order === live.order);
-  const nextJas = dayJas.find(j => j.order > live.order);
-
-  if (onMatJas) {
-    nextBar.classList.add("urgent");
-    if (nextJas) {
-      const tAway = countTeamsUntil(currentDay, live.order, nextJas.order);
+  if (hasOrder) {
+    const onMatJas = dayJas.find(j => j.order === Number(live.order));
+    const nextJas = dayJas.find(j => j.order > Number(live.order));
+    if (onMatJas) {
+      nextBar.classList.add("urgent");
+      if (nextJas) {
+        const tAway = countTeamsUntil(currentDay, Number(live.order), nextJas.order);
+        const rem = getRemainingMinutesToEntry(nextJas, live);
+        nextBar.innerHTML = `<span>🔥 <strong>JAS ON MAT NOW: ${onMatJas.team}!</strong></span><span>Next JAS: <strong>${nextJas.team}</strong> in ${tAway} team${tAway === 1 ? "" : "s"}${rem !== null ? " (~" + formatDuration(rem) + ")" : ""}</span>`;
+      } else {
+        nextBar.innerHTML = `<span>🔥 <strong>JAS ON MAT NOW: ${onMatJas.team}!</strong></span><span>Final JAS routine of the day!</span>`;
+      }
+    } else if (nextJas) {
+      const tAway = countTeamsUntil(currentDay, Number(live.order), nextJas.order);
       const rem = getRemainingMinutesToEntry(nextJas, live);
-      nextBar.innerHTML = `<span>🔥 <strong>JAS ON MAT NOW: ${onMatJas.team}!</strong></span><span>Next JAS: <strong>${nextJas.team}</strong> in ${tAway} team${tAway === 1 ? "" : "s"}${rem !== null ? " (~" + formatDuration(rem) + ")" : ""}</span>`;
+      const est = getAdjustedTime(nextJas.compete, live) || nextJas.compete;
+      if (tAway <= 5) nextBar.classList.add("urgent");
+      const leftHtml = tAway === 1
+        ? `🚨 <strong>NEXT UP ON DECK: ${nextJas.team}</strong>`
+        : `🐾 Next JAS: <strong>${nextJas.team}</strong>`;
+      const timePart = rem !== null ? ` (~${formatDuration(rem)})` : "";
+      const clockPart = d ? `Est ${est}` : nextJas.compete;
+      nextBar.innerHTML = `<span>${leftHtml}</span><span>⏳ <strong>${tAway} team${tAway === 1 ? "" : "s"}</strong>${timePart} • ${clockPart}</span>`;
     } else {
-      nextBar.innerHTML = `<span>🔥 <strong>JAS ON MAT NOW: ${onMatJas.team}!</strong></span><span>Final JAS routine of the day!</span>`;
+      nextBar.innerHTML = "<span>✅ All Jersey All Stars routines complete for this day.</span>";
     }
-  } else if (nextJas) {
-    const tAway = countTeamsUntil(currentDay, live.order, nextJas.order);
-    const rem = getRemainingMinutesToEntry(nextJas, live);
-    const est = getAdjustedTime(nextJas.compete, live) || nextJas.compete;
-    if (tAway <= 5) nextBar.classList.add("urgent");
-    const leftHtml = tAway === 1
-      ? `🚨 <strong>NEXT UP ON DECK: ${nextJas.team}</strong>`
-      : `🐾 Next JAS: <strong>${nextJas.team}</strong>`;
-    const timePart = rem !== null ? ` (~${formatDuration(rem)})` : "";
-    const clockPart = live.driftMin ? `Est ${est}` : nextJas.compete;
-    nextBar.innerHTML = `<span>${leftHtml}</span><span>⏳ <strong>${tAway} team${tAway === 1 ? "" : "s"}</strong>${timePart} • ${clockPart}</span>`;
+  } else if (getTodayIso() === currentDay) {
+    const now = new Date();
+    const nowMins = now.getHours() * 60 + now.getMinutes();
+    const effectiveSchedMins = nowMins - d;
+    const nextByEst = dayJas.find(j => ((parseMinutes(j.compete) ?? 0) + d) >= nowMins);
+    if (nextByEst) {
+      const rem = ((parseMinutes(nextByEst.compete) || 0) + d) - nowMins;
+      const clockTeams = countClockTeamsUntil(currentDay, effectiveSchedMins, nextByEst.order);
+      const est = getAdjustedTime(nextByEst.compete, live) || nextByEst.compete;
+      if (clockTeams <= 5) nextBar.classList.add("urgent");
+      const clockPart = d ? `Est ${est} (was ${nextByEst.compete})` : nextByEst.compete;
+      nextBar.innerHTML = `<span>🐾 Next JAS: <strong>${nextByEst.team}</strong> (${clockPart})</span><span>⏳ ~${clockTeams} team${clockTeams === 1 ? "" : "s"} • in ${formatDuration(rem)}</span>`;
+    } else {
+      nextBar.innerHTML = "<span>✅ All Jersey All Stars routines complete for today.</span>";
+    }
+  } else if (dayJas.length) {
+    const first = dayJas[0];
+    const est = getAdjustedTime(first.compete, live);
+    const timeTxt = est ? `Est ${est} (sched ${first.compete})` : first.compete;
+    nextBar.innerHTML = `<span>🐾 First JAS Up: <strong>${first.team}</strong> at <strong>${timeTxt}</strong></span><span>Order #${first.order}</span>`;
   } else {
-    nextBar.innerHTML = "<span>✅ All Jersey All Stars routines complete for this day.</span>";
+    nextBar.innerHTML = "";
   }
 }
 
@@ -336,8 +392,10 @@ function renderTier1MyTeams() {
   $("my-teams-container").innerHTML = myEntries.map(e => {
     const estComp = getAdjustedTime(e.compete, live);
     const estWu = getAdjustedTime(e.warmup_checkin, live);
-    const teamsAway = (live && live.order && e.order > live.order)
-      ? countTeamsUntil(currentDay, live.order, e.order)
+    const estFf = getAdjustedTime(e.full_floor, live);
+    const liveOrder = live && Number(live.order) > 0 ? Number(live.order) : 0;
+    const teamsAway = (liveOrder && e.order > liveOrder)
+      ? countTeamsUntil(currentDay, liveOrder, e.order)
       : null;
     const remMin = getRemainingMinutesToEntry(e, live);
 
@@ -346,13 +404,13 @@ function renderTier1MyTeams() {
     let cardCls = "my-team-card";
     let countdownChipHtml = "";
 
-    if (live && live.order) {
-      if (e.order === live.order) {
+    if (liveOrder) {
+      if (e.order === liveOrder) {
         badgeTxt = "🔥 ON MAT NOW";
         badgeCls += " urgent";
         cardCls += " on-stage";
         countdownChipHtml = `<span class="cd-chip now">🔥 Performing Now</span>`;
-      } else if (e.order > live.order) {
+      } else if (e.order > liveOrder) {
         badgeTxt = teamsAway === 1 ? "🚨 ON DECK NEXT" : `${teamsAway} teams away`;
         if (teamsAway <= 6) badgeCls += " urgent";
         if (teamsAway === 1) {
@@ -365,15 +423,26 @@ function renderTier1MyTeams() {
         cardCls += " done";
         countdownChipHtml = `<span class="cd-chip done">✓ Completed</span>`;
       }
-    } else if (getTodayIso() === currentDay && remMin !== null) {
+    } else if (getTodayIso() === currentDay) {
       const now = new Date();
       const nowMins = now.getHours() * 60 + now.getMinutes();
-      const clockTeams = countClockTeamsUntil(currentDay, nowMins, e.order);
-      countdownChipHtml = `<span class="cd-chip active">⏳ ~${clockTeams} team${clockTeams === 1 ? "" : "s"} (${formatDuration(remMin)})</span>`;
+      const d = live ? Number(live.driftMin || 0) : 0;
+      const targetMin = parseMinutes(e.compete);
+      if (targetMin !== null && (targetMin + d) >= nowMins) {
+        const clockTeams = countClockTeamsUntil(currentDay, nowMins - d, e.order);
+        if (clockTeams <= 5) badgeCls += " urgent";
+        countdownChipHtml = `<span class="cd-chip ${clockTeams <= 5 ? "urgent" : "active"}">⏳ ~${clockTeams} team${clockTeams === 1 ? "" : "s"} (${formatDuration(remMin)})</span>`;
+      } else if (targetMin !== null) {
+        badgeTxt = "Completed ✓";
+        cardCls += " done";
+        countdownChipHtml = `<span class="cd-chip done">✓ Completed</span>`;
+      }
     } else {
       const prior = countTeamsBefore(currentDay, e.order);
       countdownChipHtml = `<span class="cd-chip">⏳ ${prior === 0 ? "1st on mat" : prior + " teams prior"}</span>`;
     }
+
+    const dismissalTxt = e.coach_checkin_notes ? ` • ${e.coach_checkin_notes}` : "";
 
     return `
       <div class="${cardCls}">
@@ -386,8 +455,8 @@ function renderTier1MyTeams() {
         </div>
         <div class="mtc-timeline">
           <div class="tl-box">
-            <div class="tl-lbl">Coach Meet</div>
-            <div class="tl-val" style="font-size:0.74rem; color:#fde68a;">${e.coach_meet_time && !e.coach_meet_time.startsWith("TBD") ? e.coach_meet_time : "TBD"}</div>
+            <div class="tl-lbl">Arrival</div>
+            <div class="tl-val" style="color:#fde68a;">${e.coach_meet_time && !e.coach_meet_time.startsWith("TBD") ? e.coach_meet_time : "TBD"}</div>
           </div>
           <div class="tl-box">
             <div class="tl-lbl">Warm-Up In</div>
@@ -397,6 +466,7 @@ function renderTier1MyTeams() {
           <div class="tl-box">
             <div class="tl-lbl">Full Floor</div>
             <div class="tl-val">${e.full_floor}</div>
+            ${estFf ? `<div class="tl-est">~${estFf}</div>` : ""}
           </div>
           <div class="tl-box highlight">
             <div class="tl-lbl">ON MAT</div>
@@ -409,7 +479,7 @@ function renderTier1MyTeams() {
             <span><strong>${e.tp}</strong> Athletes</span>
             ${countdownChipHtml}
           </div>
-          <span>Awards: <strong>${e.awards_time || "TBD"}</strong></span>
+          <span>Awards: <strong>${e.awards_time || "TBD"}</strong>${dismissalTxt}</span>
         </div>
       </div>
     `;
@@ -424,6 +494,7 @@ function renderTier2JasFeed() {
   }
   sec.style.display = "block";
   const live = getActiveLive();
+  const liveOrder = live && Number(live.order) > 0 ? Number(live.order) : 0;
 
   const jasRows = ENTRIES.filter(e =>
     e.date === currentDay && (e.is_jas || (e.is_break && e.program.toUpperCase().includes("LUNCH")))
@@ -434,8 +505,8 @@ function renderTier2JasFeed() {
       return `<div class="feed-row break-row">⏸️ #${e.order} — ${e.program} (${e.compete})</div>`;
     }
     const isStarred = starredTeams.includes(e.team);
-    const isPast = live && live.order && e.order < live.order;
-    const isNow = live && live.order && e.order === live.order;
+    const isPast = liveOrder && e.order < liveOrder;
+    const isNow = liveOrder && e.order === liveOrder;
     const est = getAdjustedTime(e.compete, live);
 
     let cls = "feed-row " + (isStarred ? "starred-row" : "jas-row");
@@ -443,8 +514,8 @@ function renderTier2JasFeed() {
     if (isNow) cls += " live-now-row";
 
     let away = "";
-    if (live && live.order && e.order > live.order) {
-      const tAway = countTeamsUntil(currentDay, live.order, e.order);
+    if (liveOrder && e.order > liveOrder) {
+      const tAway = countTeamsUntil(currentDay, liveOrder, e.order);
       const rem = getRemainingMinutesToEntry(e, live);
       away = ` • ⏳ ${tAway === 1 ? "On Deck" : tAway + " teams"}${rem !== null ? " (~" + formatDuration(rem) + ")" : ""}`;
     }
@@ -458,7 +529,7 @@ function renderTier2JasFeed() {
         </div>
         <div class="fr-body">
           <div class="fr-title">${isStarred ? "⭐ " : ""}${e.team}</div>
-          <div class="fr-sub">${e.division} (#${e.division_seq} of ${e.division_total}) • WU ${e.warmup_checkin}${away}</div>
+          <div class="fr-sub">${e.division} (#${e.division_seq} of ${e.division_total}) • Arr ${e.coach_meet_time || "TBD"} • WU ${e.warmup_checkin}${away}</div>
         </div>
       </div>
     `;
@@ -473,6 +544,7 @@ function renderRivalsSection() {
   }
   sec.style.display = "block";
   const live = getActiveLive();
+  const liveOrder = live && Number(live.order) > 0 ? Number(live.order) : 0;
 
   const targetJasEntries = ENTRIES.filter(e =>
     e.date === currentDay &&
@@ -489,8 +561,8 @@ function renderRivalsSection() {
 
     const rowsHtml = divTeams.map(t => {
       const isUs = t.is_jas;
-      const isPast = live && live.order && t.order < live.order;
-      const isNow = live && live.order && t.order === live.order;
+      const isPast = liveOrder && t.order < liveOrder;
+      const isNow = liveOrder && t.order === liveOrder;
       const est = getAdjustedTime(t.compete, live);
 
       let cls = "feed-row " + (isUs ? "starred-row" : "rival-row");
@@ -528,10 +600,11 @@ function renderFullHallSection() {
   if (currentViewMode !== "full") return;
 
   const live = getActiveLive();
+  const liveOrder = live && Number(live.order) > 0 ? Number(live.order) : 0;
   const rawSearch = $("hall-search").value || "";
   const q = rawSearch.trim().toLowerCase();
   $("btn-clear-search").style.display = rawSearch.length > 0 ? "flex" : "none";
-  $("btn-jump-live").style.display = (live && live.order) ? "inline-block" : "none";
+  $("btn-jump-live").style.display = liveOrder ? "inline-block" : "none";
 
   const jasDivMap = new Map();
   ENTRIES.filter(e => e.date === currentDay && e.is_jas).forEach(j => jasDivMap.set(j.division, j.team));
@@ -563,8 +636,6 @@ function renderFullHallSection() {
     ? `${rows.length} entries`
     : `${rows.length} of ${dayEntries.length}`;
 
-  const canSpot = Boolean(spotterSessionId);
-
   if (!rows.length) {
     $("full-hall-container").innerHTML = `
       <div class="my-team-card" style="text-align:center; padding:18px;">
@@ -579,8 +650,8 @@ function renderFullHallSection() {
     }
     const isUs = e.is_jas;
     const rivalOf = !isUs ? jasDivMap.get(e.division) : null;
-    const isPast = live && live.order && e.order < live.order;
-    const isNow = live && live.order && e.order === live.order;
+    const isPast = liveOrder && e.order < liveOrder;
+    const isNow = liveOrder && e.order === liveOrder;
     const est = getAdjustedTime(e.compete, live);
 
     let cls = "feed-row";
@@ -593,10 +664,6 @@ function renderFullHallSection() {
     if (isNow) badge += `<span class="tag-badge" style="background:rgba(34,197,94,0.22); color:#86efac; margin-right:4px;">🔥 ON MAT</span>`;
     if (isUs) badge += `<span class="tag-badge tag-jas">★ JAS TOMS RIVER</span>`;
     else if (rivalOf) badge += `<span class="tag-badge tag-rival">🏆 ${rivalOf} Rival</span>`;
-
-    const spotBtn = canSpot
-      ? `<button type="button" class="spot-btn" data-spot-order="${e.order}">📍 On Mat</button>`
-      : "";
 
     const wuNote = e.warmup_checkin ? ` • WU ${e.warmup_checkin}` : "";
 
@@ -612,16 +679,9 @@ function renderFullHallSection() {
           <div class="fr-sub">${e.division}${wuNote} • ${e.location}</div>
           ${badge}
         </div>
-        ${spotBtn}
       </div>
     `;
   }).join("");
-
-  if (canSpot) {
-    document.querySelectorAll("[data-spot-order]").forEach(btn => {
-      btn.addEventListener("click", () => pushLiveSpotterOrder(Number(btn.dataset.spotOrder)));
-    });
-  }
 }
 
 function renderSeasonModal() {
@@ -652,6 +712,7 @@ function renderSeasonModal() {
 }
 
 function renderAll() {
+  updateConnectionChip();
   if (currentViewMode === "full") {
     renderFullHallSection();
   } else {
@@ -667,7 +728,7 @@ function exportIcsCalendar() {
   const myAllDays = ENTRIES.filter(e => e.is_jas && starredTeams.includes(e.team));
   if (!myAllDays.length) return;
 
-  const toIcsUtc = (dateStr, timeStr, offsetMins = 0) => {
+  const toIcsLocal = (dateStr, timeStr, offsetMins = 0) => {
     const mins = parseMinutes(timeStr);
     if (mins === null) return null;
     const [y, m, d] = dateStr.split("-").map(Number);
@@ -686,8 +747,8 @@ function exportIcsCalendar() {
   ];
 
   myAllDays.forEach(e => {
-    const dtStart = toIcsUtc(e.date, e.warmup_checkin || e.compete, 0);
-    const dtEnd = toIcsUtc(e.date, e.compete, 15);
+    const dtStart = toIcsLocal(e.date, e.warmup_checkin || e.compete, 0);
+    const dtEnd = toIcsLocal(e.date, e.compete, 15);
     if (!dtStart || !dtEnd) return;
     lines.push(
       "BEGIN:VEVENT",
@@ -696,7 +757,7 @@ function exportIcsCalendar() {
       `DTEND:${dtEnd}`,
       `SUMMARY:JAS ${e.team} (Mat ${e.compete} / WU ${e.warmup_checkin})`,
       `LOCATION:${EVENT.venue} (${EVENT.city_state})`,
-      `DESCRIPTION:Jersey All Stars - ${e.team} (${e.division})\\nOrder #${e.order} | Panel ${e.panel}\\nWarm-Up Check-In: ${e.warmup_checkin}\\nFull Floor: ${e.full_floor}\\nCompete: ${e.compete}\\nCoach Meet: ${e.coach_meet_time || "TBD"}`,
+      `DESCRIPTION:Jersey All Stars - ${e.team} (${e.division})\\nOrder #${e.order} | Panel ${e.panel}\\nArrival: ${e.coach_meet_time || "TBD"}\\nWarm-Up Check-In: ${e.warmup_checkin}\\nFull Floor: ${e.full_floor}\\nCompete: ${e.compete}\\nAwards: ${e.awards_time || "TBD"}`,
       "BEGIN:VALARM",
       "TRIGGER:-PT30M",
       "ACTION:DISPLAY",
@@ -711,133 +772,54 @@ function exportIcsCalendar() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `JAS_${starredTeams.join("_").replace(/\s+/g, "")}_Encore2026.ics`;
+  a.download = `JAS_${starredTeams.join("_").replace(/\s+/g, "")}_Encore2026_FINAL.ics`;
   document.body.appendChild(a);
   a.click();
   a.remove();
   URL.revokeObjectURL(url);
 }
 
-// ── Firebase Live Sync & Spotter Broadcast ───────────────────
-function initFirebase() {
+// ── Firebase REST Polling (Zero WebSocket Cap) ───────────────
+async function fetchLivePulse(manual = false) {
+  if (!APP_DATA) return;
+  if (manual) {
+    $("conn-text").textContent = "Refreshing...";
+  }
   try {
-    const firebaseConfig = {
-      apiKey: "AIzaSyC82EM0Ls3itLCuAVkq2GrcTMcLUp7_7As",
-      authDomain: "jersey-all-stars.firebaseapp.com",
-      databaseURL: "https://jersey-all-stars-default-rtdb.firebaseio.com",
-      projectId: "jersey-all-stars",
-      appId: "1:823754984830:web:f1036a1ab8f66b188c772f"
-    };
-    const app = initializeApp(firebaseConfig);
-    db = getDatabase(app);
-
-    if (spotterSessionId) {
-      $("cloud-locked-row").style.display = "none";
-      $("cloud-unlocked-row").style.display = "block";
+    const url = `${RTDB_BASE}/jas2027_live/${APP_DATA.active_event_id}/hall_c.json`;
+    const resp = await fetch(url, { cache: "no-store" });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const val = await resp.json();
+    if (val && val.active !== false && (val.active === true || Number(val.order) > 0 || Number(val.driftMin) !== 0)) {
+      cloudLiveState = val;
+      localStorage.setItem(LS_LAST_LIVE, JSON.stringify(val));
+    } else {
+      cloudLiveState = null;
+      localStorage.removeItem(LS_LAST_LIVE);
     }
-
-    const liveRef = ref(db, `jas2027_live/${APP_DATA.active_event_id}/hall_c`);
-    onValue(liveRef, snap => {
-      const val = snap.val();
-      const chip = $("conn-chip");
-      if (val && val.order) {
-        cloudLiveState = { ...val, mode: "cloud" };
-        localStorage.setItem(LS_LAST_LIVE, JSON.stringify(cloudLiveState));
-        chip.classList.add("live");
-        $("conn-text").textContent = "Live Pulse";
-      } else {
-        cloudLiveState = null;
-        localStorage.removeItem(LS_LAST_LIVE);
-        chip.classList.remove("live");
-        $("conn-text").textContent = navigator.onLine ? "Online • Cached" : "Offline Mode";
-      }
-      renderAll();
-    }, () => {
-      $("conn-text").textContent = "Offline Mode";
-    });
-  } catch (err) {
-    console.warn("Firebase offline fallback:", err);
-  }
-}
-
-async function unlockSpotterPin() {
-  const pin = ($("spotter-pin-input").value || "").trim();
-  if (!pin || !db) return;
-  $("spotter-msg").textContent = "Verifying PIN...";
-  try {
-    const sess = "sess_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
-    const hash = await sha256Hex("jas-tr-2027:" + pin);
-    await set(ref(db, `jas2027_auth/${sess}`), hash);
-    spotterSessionId = sess;
-    localStorage.setItem(LS_SPOTTER_SESSION, sess);
-    $("cloud-locked-row").style.display = "none";
-    $("cloud-unlocked-row").style.display = "block";
-    $("spotter-msg").textContent = "Spotter PIN verified!";
     renderAll();
-  } catch (e) {
-    $("spotter-msg").textContent = "Invalid PIN (or offline). Use 🧪 Preview Local for offline testing.";
+  } catch (err) {
+    updateConnectionChip(true);
   }
 }
 
-async function pushLiveSpotterOrder(orderNum) {
-  if (!db || !spotterSessionId) return;
-  const entry = ENTRIES.find(e => e.date === currentDay && e.order === orderNum);
-  if (!entry) {
-    $("spotter-msg").textContent = `Order #${orderNum} not found on ${currentDay}.`;
-    return;
-  }
-
-  const now = new Date();
-  const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-  let driftMin = 0;
-  if (todayIso === currentDay) {
-    const nowMins = now.getHours() * 60 + now.getMinutes();
-    const schedMins = parseMinutes(entry.compete);
-    if (schedMins !== null) driftMin = nowMins - schedMins;
-  } else {
-    driftMin = Number($("sim-drift-input").value || 0);
-  }
-
-  try {
-    simLiveState = null;
-    await set(ref(db, `jas2027_live/${APP_DATA.active_event_id}/hall_c`), {
-      order: orderNum,
-      date: currentDay,
-      driftMin,
-      updatedAt: Date.now(),
-      sessionId: spotterSessionId
-    });
-    $("spotter-msg").textContent = `Broadcasted #${orderNum} (${entry.program} ${entry.team}) • Drift ${driftMin >= 0 ? "+" : ""}${driftMin}m`;
-  } catch (e) {
-    $("spotter-msg").textContent = `Broadcast error: ${e.message}`;
-  }
+function startLivePolling() {
+  fetchLivePulse();
+  if (pollTimer) clearInterval(pollTimer);
+  pollTimer = setInterval(() => {
+    if (!document.hidden) fetchLivePulse();
+  }, 25000);
 }
 
-async function clearLiveSpotter() {
-  if (!db || !spotterSessionId) return;
-  try {
-    await set(ref(db, `jas2027_live/${APP_DATA.active_event_id}/hall_c`), {
-      order: 0,
-      date: currentDay,
-      driftMin: 0,
-      updatedAt: Date.now(),
-      sessionId: spotterSessionId
-    });
-    $("spotter-msg").textContent = "Cleared live stage broadcast.";
-  } catch (e) {
-    $("spotter-msg").textContent = `Clear failed: ${e.message}`;
-  }
-}
-
-function toggleSpotterPanel() {
-  const p = $("spotter-panel");
-  p.style.display = p.style.display === "none" ? "block" : "none";
-  if (p.style.display === "block") {
-    p.scrollIntoView({ behavior: "smooth", block: "nearest" });
-  }
-}
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && APP_DATA) fetchLivePulse();
+});
+window.addEventListener("online", () => {
+  if (APP_DATA) fetchLivePulse();
+});
 
 // ── UI Wire-Up ───────────────────────────────────────────────
+$("conn-chip").addEventListener("click", () => fetchLivePulse(true));
 $("btn-mode-hub").addEventListener("click", () => setViewMode("hub"));
 $("btn-mode-full").addEventListener("click", () => setViewMode("full"));
 
@@ -919,44 +901,6 @@ $("season-modal").addEventListener("click", e => { if (e.target === $("season-mo
 $("btn-share-update").addEventListener("click", () => { $("update-modal").style.display = "flex"; });
 $("btn-close-update").addEventListener("click", () => { $("update-modal").style.display = "none"; });
 $("update-modal").addEventListener("click", e => { if (e.target === $("update-modal")) $("update-modal").style.display = "none"; });
-
-$("btn-spotter-drawer").addEventListener("click", toggleSpotterPanel);
-$("btn-spotter-full").addEventListener("click", toggleSpotterPanel);
-$("btn-close-spotter").addEventListener("click", () => { $("spotter-panel").style.display = "none"; });
-
-$("btn-run-sim").addEventListener("click", () => {
-  const ord = Number($("sim-order-input").value || 85);
-  const drift = Number($("sim-drift-input").value || 0);
-  simLiveState = { order: ord, date: currentDay, driftMin: drift, updatedAt: Date.now(), mode: "sim" };
-  $("conn-chip").classList.add("sim");
-  $("conn-text").textContent = "Sim Preview";
-  renderAll();
-});
-
-$("btn-preset-sample").addEventListener("click", () => {
-  currentDay = "2026-12-12";
-  syncDayTabsUI();
-  $("sim-order-input").value = "85";
-  $("sim-drift-input").value = "14";
-  simLiveState = { order: 85, date: "2026-12-12", driftMin: 14, updatedAt: Date.now(), mode: "sim" };
-  $("conn-chip").classList.add("sim");
-  $("conn-text").textContent = "Sim Preview";
-  renderAll();
-});
-
-$("btn-clear-sim").addEventListener("click", () => {
-  simLiveState = null;
-  $("conn-chip").classList.remove("sim");
-  $("conn-text").textContent = cloudLiveState ? "Live Pulse" : "Offline Ready";
-  renderAll();
-});
-
-$("btn-unlock-pin").addEventListener("click", unlockSpotterPin);
-$("btn-push-live").addEventListener("click", () => {
-  const ord = Number($("live-order-input").value);
-  if (ord > 0) pushLiveSpotterOrder(ord);
-});
-$("btn-clear-live").addEventListener("click", clearLiveSpotter);
 
 setInterval(() => {
   if (APP_DATA) renderAll();

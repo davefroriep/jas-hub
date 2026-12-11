@@ -208,6 +208,12 @@ button {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+  color: var(--text-muted);
+}
+
+.status-chip:hover {
+  border-color: var(--teal);
+  color: #fff;
 }
 
 .status-chip .dot {

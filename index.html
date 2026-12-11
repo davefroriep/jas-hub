@@ -31,7 +31,7 @@
     <!-- Primary Top View Bar: Instant 1-Tap Switch to Full Schedule -->
     <nav class="top-mode-bar" aria-label="Primary View">
       <button id="btn-mode-hub" class="mode-btn active" type="button">⭐ My Day-Of Hub</button>
-      <button id="btn-mode-full" class="mode-btn" type="button">📋 Full Schedule <span id="full-total-pill" class="mode-count">387</span></button>
+      <button id="btn-mode-full" class="mode-btn" type="button">📋 Full Schedule <span id="full-total-pill" class="mode-count">365</span></button>
     </nav>
 
     <!-- Active Competition Banner -->
@@ -41,14 +41,14 @@
           <div id="ev-name" class="event-name">Encore Philly Showdown (DI/DII)</div>
           <div id="ev-venue" class="event-venue">PA Convention Center — Hall C • Dec 12–13, 2026</div>
         </div>
-        <div id="conn-chip" class="status-chip">
+        <button id="conn-chip" class="status-chip" type="button" title="Tap to refresh live Hall C status">
           <span class="dot"></span>
           <span id="conn-text">Offline Ready</span>
-        </div>
+        </button>
       </div>
       <div class="basis-row">
-        <span id="ev-basis">📄 Basis: V1 (11/11 Tentative) • Coach Meet: Pending</span>
-        <button id="btn-share-update" class="link-btn" type="button">Got a newer PDF/Coach sheet?</button>
+        <span id="ev-basis">📄 FINAL Schedule (12/10) • JAS Arrival &amp; Awards Loaded</span>
+        <button id="btn-share-update" class="link-btn" type="button">Schedule Info</button>
       </div>
     </section>
 
@@ -68,44 +68,6 @@
       </div>
     </section>
 
-    <!-- Shared Spotter & Alpha Test Simulator Panel (Works in Both Views) -->
-    <section id="spotter-panel" class="spotter-panel" style="display:none;">
-      <div style="display:flex; justify-content:space-between; align-items:center;">
-        <div style="font-size:0.84rem; font-weight:800; color:#c4b5fd;">📍 Hall Drift Spotter &amp; Alpha Simulator</div>
-        <button id="btn-close-spotter" class="link-btn" type="button">Hide</button>
-      </div>
-      <p style="font-size:0.73rem; color:var(--text-muted); margin-top:4px;">
-        <strong>Alpha Local Test</strong> previews live stage progress &amp; hall delay on <em>your screen only</em>. Unlock with PIN to broadcast live to all JAS parents.
-      </p>
-
-      <div class="spotter-row">
-        <input id="sim-order-input" class="mini-input" type="number" min="1" max="228" placeholder="Order #" value="85" />
-        <input id="sim-drift-input" class="mini-input" type="number" min="-60" max="120" placeholder="Drift (m)" value="14" />
-        <button id="btn-run-sim" class="action-btn" type="button">🧪 Preview Local</button>
-        <button id="btn-preset-sample" class="pill-btn" type="button">Sample Preview (#85, +14m)</button>
-        <button id="btn-clear-sim" class="pill-btn" type="button">Reset Preview</button>
-      </div>
-
-      <div style="margin-top:10px; padding-top:9px; border-top:1px solid rgba(255,255,255,0.08);">
-        <div id="cloud-locked-row" class="spotter-row" style="margin-top:0;">
-          <span style="font-size:0.73rem; color:var(--text-dim);">Live Cloud Broadcast:</span>
-          <input id="spotter-pin-input" class="mini-input" type="password" inputmode="numeric" placeholder="Spotter PIN" />
-          <button id="btn-unlock-pin" class="action-btn" type="button">Unlock Live Spotter</button>
-        </div>
-        <div id="cloud-unlocked-row" style="display:none;">
-          <div style="font-size:0.74rem; color:#4ade80; font-weight:700; margin-bottom:6px;">
-            🟢 Live Spotter Unlocked — Tap [📍 On Mat] on any routine in Full Schedule, or enter Order # below:
-          </div>
-          <div class="spotter-row" style="margin-top:0;">
-            <input id="live-order-input" class="mini-input" type="number" min="1" max="228" placeholder="Order #" />
-            <button id="btn-push-live" class="action-btn" type="button">📡 Push On Mat Now</button>
-            <button id="btn-clear-live" class="action-btn warn" type="button">Clear Live Stage</button>
-          </div>
-        </div>
-        <div id="spotter-msg" style="font-size:0.71rem; color:#fbbf24; margin-top:5px;"></div>
-      </div>
-    </section>
-
     <!-- ================================================================ -->
     <!-- VIEW 1: PERSONALIZED JAS PARENT HUB                              -->
     <!-- ================================================================ -->
@@ -115,7 +77,6 @@
           <button class="day-tab active" data-date="2026-12-12" type="button">SAT Dec 12 (Day 1)</button>
           <button class="day-tab" data-date="2026-12-13" type="button">SUN Dec 13 (Day 2)</button>
         </div>
-        <button id="btn-spotter-drawer" class="pill-btn" type="button" title="Live Spotter & Alpha Test Simulator">📍 Spotter</button>
       </div>
 
       <!-- 4-Tier Parent Focus Dial -->
@@ -138,8 +99,8 @@
           <span id="live-strip-label">📡 Hall C Stage Pulse</span>
           <span id="drift-pill" class="drift-pill">On Schedule (±0m)</span>
         </div>
-        <div id="live-stage-main" class="live-stage-main">Awaiting event day check-in (or try 📍 Spotter Alpha Test)</div>
-        <div id="live-stage-sub" class="live-stage-sub">All 387 routines cached offline on your phone.</div>
+        <div id="live-stage-main" class="live-stage-main">Schedule Mode — No live offset active yet</div>
+        <div id="live-stage-sub" class="live-stage-sub">All 365 routines &amp; JAS coach times cached offline on your phone.</div>
         <div id="next-jas-bar" class="next-jas-bar"></div>
       </section>
 
@@ -178,10 +139,9 @@
       <div class="full-sticky-top">
         <div class="controls-row" style="margin-top:0;">
           <div class="day-tabs">
-            <button class="day-tab active" data-date="2026-12-12" type="button">SAT Dec 12 <span class="tab-cnt">(228)</span></button>
-            <button class="day-tab" data-date="2026-12-13" type="button">SUN Dec 13 <span class="tab-cnt">(159)</span></button>
+            <button class="day-tab active" data-date="2026-12-12" type="button">SAT Dec 12 <span id="sat-tab-cnt" class="tab-cnt">(215)</span></button>
+            <button class="day-tab" data-date="2026-12-13" type="button">SUN Dec 13 <span id="sun-tab-cnt" class="tab-cnt">(150)</span></button>
           </div>
-          <button id="btn-spotter-full" class="pill-btn" type="button" title="Live Spotter & Alpha Test Simulator">📍 Spotter</button>
         </div>
 
         <div class="search-wrap">
@@ -197,7 +157,7 @@
             <button type="button" class="qf-btn" data-qfilter="rivals">🏆 JAS + Rivals</button>
             <button type="button" id="btn-jump-live" class="qf-btn live-jump" style="display:none;">🎯 Jump to Live</button>
           </div>
-          <span id="full-hall-count" class="sec-sub">228 entries</span>
+          <span id="full-hall-count" class="sec-sub">215 entries</span>
         </div>
       </div>
 
@@ -207,12 +167,12 @@
     <!-- Offline & Calendar Utility Buttons -->
     <div class="utility-grid">
       <button id="btn-ics" class="util-btn" type="button">📅 Add My Teams (.ics)</button>
-      <a class="util-btn" href="./downloads/JAS_Encore_Philly_2026_V1_Backup.xlsx" download>📊 Offline Excel (.xlsx)</a>
+      <a class="util-btn" href="./downloads/JAS_Encore_Philly_2026_FINAL_Backup.xlsx" download>📊 Offline Excel (.xlsx)</a>
     </div>
 
     <footer class="rev-footer">
       <div>Jersey All Stars (Toms River, NJ) — Strictly Unaffiliated With Other Programs</div>
-      <div style="margin-top:4px; font-weight:700; color:var(--text-muted);">Rev v1.4 — 2026-11-14 09:16</div>
+      <div style="margin-top:4px; font-weight:700; color:var(--text-muted);">Rev v1.5 — 2026-12-11 14:00</div>
     </footer>
   </div>
 
@@ -238,11 +198,11 @@
         <button id="btn-close-update" class="action-btn" type="button">Close</button>
       </div>
       <p style="font-size:0.78rem; color:var(--text-muted); line-height:1.5;">
-        This hub is currently loaded with <strong>Encore Philly Showdown V1 (as of 11/11/2026)</strong>.
-        Producers often email <strong>V2 / V3</strong> drafts to coaches or post them in the Event BAND before updating the website, and JAS Coaches release <strong>Meet-Coach &amp; Awards times</strong> ~2–3 days before compete day.
+        This hub is loaded with <strong>Encore Philly Showdown FINAL (as of 12/10/2026) + JAS Coach Arrival &amp; Awards</strong>.
+        Any live <strong>+/- minute hall delays</strong> on competition day sync automatically to your phone and shift Warm-Up, Full Floor, and Mat times in real time.
       </p>
       <p style="font-size:0.78rem; color:var(--teal); font-weight:700; margin-top:8px;">
-        If you received a newer PDF or Coach Check-In sheet, text/send it to Dave so we can push the verified update to everyone's phone!
+        Tap the status pill in the top-right banner anytime to force an immediate live refresh, or use the offline Excel backup if Hall C cell service drops out.
       </p>
     </div>
   </div>

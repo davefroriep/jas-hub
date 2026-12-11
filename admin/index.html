@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="theme-color" content="#0d9488" />
+  <title>JAS Hall C Live Admin</title>
+  <link rel="icon" type="image/png" sizes="192x192" href="../icon-192.png" />
+  <link rel="stylesheet" href="../style.css" />
+  <style>
+    .admin-back-link {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 7px 11px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: #5eead4;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .admin-back-link:hover {
+      border-color: var(--teal);
+      color: #fff;
+    }
+    .admin-hero {
+      margin-top: 10px;
+      background: linear-gradient(165deg, #132038, #0f172a);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius);
+      padding: 13px;
+    }
+    .admin-hero.is-active {
+      border-color: var(--green);
+      box-shadow: 0 0 18px rgba(34, 197, 94, 0.14);
+    }
+    .admin-hero-drift {
+      font-size: 1.35rem;
+      font-weight: 900;
+      color: #fff;
+      margin-top: 4px;
+    }
+    .admin-hero-sub {
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-top: 3px;
+    }
+    .admin-card {
+      margin-top: 12px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+    }
+    .admin-card-title {
+      font-size: 0.78rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--teal);
+      margin-bottom: 9px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .nudge-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .nudge-btn {
+      padding: 14px 8px;
+      border-radius: 10px;
+      font-size: 1.02rem;
+      font-weight: 900;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: #fff;
+      text-align: center;
+      transition: transform 0.08s ease, border-color 0.12s ease;
+    }
+    .nudge-btn:active {
+      transform: scale(0.97);
+    }
+    .nudge-btn.early {
+      background: rgba(34, 197, 94, 0.14);
+      border-color: rgba(34, 197, 94, 0.45);
+      color: #86efac;
+    }
+    .nudge-btn.late {
+      background: rgba(245, 158, 11, 0.15);
+      border-color: rgba(245, 158, 11, 0.5);
+      color: #fcd34d;
+    }
+    .action-grid-2 {
+      margin-top: 8px;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .big-action-btn {
+      padding: 11px 10px;
+      border-radius: 10px;
+      font-size: 0.82rem;
+      font-weight: 800;
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: #fff;
+      text-align: center;
+    }
+    .big-action-btn.ontime {
+      background: rgba(20, 184, 166, 0.2);
+      border-color: var(--teal);
+      color: #5eead4;
+    }
+    .big-action-btn.clear {
+      background: rgba(239, 68, 68, 0.15);
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+    }
+    .exact-row {
+      margin-top: 9px;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .exact-input {
+      flex: 1;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 11px;
+      color: #fff;
+      font-size: 0.9rem;
+      font-weight: 700;
+    }
+    .admin-status-msg {
+      margin-top: 8px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      min-height: 1.1em;
+      color: #5eead4;
+    }
+    .admin-status-msg.err {
+      color: #fca5a5;
+    }
+    .jas-preview-row {
+      display: grid;
+      grid-template-columns: 1.15fr 0.75fr 0.85fr 0.9fr;
+      gap: 6px;
+      padding: 7px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      font-size: 0.74rem;
+      align-items: center;
+    }
+    .jas-preview-row:last-child {
+      border-bottom: none;
+    }
+    .jas-preview-hdr {
+      font-size: 0.65rem;
+      text-transform: uppercase;
+      color: var(--text-dim);
+      font-weight: 800;
+      padding-top: 0;
+    }
+    .routine-scroll {
+      margin-top: 8px;
+      max-height: 360px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <header class="top-header">
+      <div class="brand-wrap">
+        <div class="brand-logo">J★</div>
+        <div>
+          <div class="brand-title">Dave's Live <span class="accent">Admin</span></div>
+          <div class="brand-sub">Encore Philly • Hall C Controls</div>
+        </div>
+      </div>
+      <a href="../" class="admin-back-link">← Parent Hub</a>
+    </header>
+
+    <div class="controls-row">
+      <div class="day-tabs">
+        <button class="day-tab active" data-date="2026-12-12" type="button">SAT Dec 12 (Day 1)</button>
+        <button class="day-tab" data-date="2026-12-13" type="button">SUN Dec 13 (Day 2)</button>
+      </div>
+      <button id="btn-admin-refresh" class="pill-btn" type="button">↻ Sync</button>
+    </div>
+
+    <section id="admin-hero" class="admin-hero">
+      <div class="live-strip-top">
+        <span id="admin-mode-label">📡 Hall C Live Status</span>
+        <span id="admin-sync-age" class="drift-pill">Loading...</span>
+      </div>
+      <div id="admin-hero-drift" class="admin-hero-drift">Schedule Mode (±0m)</div>
+      <div id="admin-hero-sub" class="admin-hero-sub">No active live override — moms see printed FINAL schedule times.</div>
+    </section>
+
+    <section class="admin-card">
+      <div class="admin-card-title">
+        <span>⏱️ Hall C Time Offset (+/- Minutes)</span>
+        <span style="font-size:0.68rem; color:var(--text-dim); font-weight:600; text-transform:none;">Instant REST push</span>
+      </div>
+
+      <div class="nudge-grid">
+        <button class="nudge-btn early" data-nudge="-15" type="button">-15m</button>
+        <button class="nudge-btn early" data-nudge="-5" type="button">-5m</button>
+        <button class="nudge-btn early" data-nudge="-1" type="button">-1m</button>
+        <button class="nudge-btn late" data-nudge="1" type="button">+1m</button>
+        <button class="nudge-btn late" data-nudge="5" type="button">+5m</button>
+        <button class="nudge-btn late" data-nudge="15" type="button">+15m</button>
+      </div>
+
+      <div class="action-grid-2">
+        <button id="btn-on-time" class="big-action-btn ontime" type="button">✅ On Time (±0m)</button>
+        <button id="btn-clear-live" class="big-action-btn clear" type="button">⏹ Clear Live</button>
+      </div>
+
+      <div class="exact-row">
+        <input id="exact-drift-input" class="exact-input" type="number" min="-180" max="240" placeholder="Exact min (e.g. 12 or -5)" />
+        <button id="btn-set-exact" class="action-btn" style="padding:10px 14px; font-size:0.82rem;" type="button">Set Exact</button>
+      </div>
+
+      <div id="admin-msg" class="admin-status-msg"></div>
+    </section>
+
+    <section class="admin-card">
+      <div class="admin-card-title">
+        <span>⭐ JAS Preview (What Moms See)</span>
+        <span id="jas-preview-day-lbl" style="font-size:0.68rem; color:var(--text-dim); text-transform:none;">SAT Dec 12</span>
+      </div>
+      <div id="jas-preview-list"></div>
+    </section>
+
+    <section class="admin-card">
+      <div class="admin-card-title">
+        <span>📍 Optional: Pin "On Mat Now" Routine</span>
+        <button id="btn-clear-order-only" class="link-btn" type="button" style="display:none;">Clear Routine # Only</button>
+      </div>
+      <div class="search-wrap" style="margin-top:0;">
+        <span class="search-icon">🔍</span>
+        <input id="admin-search" class="search-input" type="search" placeholder="Search #, team, gym, or division..." autocomplete="off" />
+      </div>
+      <div id="admin-routine-list" class="routine-scroll"></div>
+    </section>
+
+    <footer class="rev-footer">
+      <div>Jersey All Stars (Toms River, NJ) — Unlisted Admin Controller</div>
+      <div style="margin-top:4px; font-weight:700; color:var(--text-muted);">Rev v1.5 — 2026-12-11 14:00</div>
+    </footer>
+  </div>
+
+  <script type="module" src="./admin.js"></script>
+</body>
+</html>

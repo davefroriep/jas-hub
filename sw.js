@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jas-hub-v1.4';
+const CACHE_NAME = 'jas-hub-v1.5';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -8,7 +8,7 @@ const CORE_ASSETS = [
   './icon-192.png',
   './icon-512.png',
   './data/app_data.json',
-  './downloads/JAS_Encore_Philly_2026_V1_Backup.xlsx'
+  './downloads/JAS_Encore_Philly_2026_FINAL_Backup.xlsx'
 ];
 
 self.addEventListener('install', event => {
@@ -33,6 +33,10 @@ self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
   if (event.request.method !== 'GET') return;
   if (url.hostname.includes('firebaseio.com') || url.hostname.includes('googleapis.com') || url.hostname.includes('gstatic.com')) {
+    return;
+  }
+  if (url.pathname.includes('/admin/')) {
+    event.respondWith(fetch(event.request));
     return;
   }
 
