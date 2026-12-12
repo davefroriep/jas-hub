@@ -348,7 +348,7 @@
 
   <div id="waiting-container"></div>
 
-  <div class="rev-footer">Rev v1.31 — 2026-12-12 16:20</div>
+  <div class="rev-footer">Rev v1.32 — 2026-12-12 16:20</div>
 
   <script>
     const ALL_JAS = [
@@ -494,6 +494,10 @@
     document.getElementById("btn-refresh").addEventListener("click", loadScores);
 
     loadScores();
+    setInterval(loadScores, 60000);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") loadScores();
+    });
   </script>
 </body>
 </html>
