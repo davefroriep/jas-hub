@@ -1,0 +1,137 @@
+{
+  "event_title": "2026 Encore Philly Showdown",
+  "results_url": "https://tv.varsity.com/events/16156285-2026-encore-philly-showdown/results",
+  "updated_display": "Sat Dec 12 \u00b7 4:17 PM",
+  "recent_keys": [],
+  "divisions": [
+    {
+      "div": "L1 Tiny - Novice - Restrictions",
+      "rnd": "Finals",
+      "rows": [
+        {
+          "rank": "1",
+          "program": "Spirit Factory",
+          "team": "Frost",
+          "rs": "9.1",
+          "ded": "0",
+          "ps": "91",
+          "es": "91"
+        },
+        {
+          "rank": "2",
+          "program": "Upper Merion All Stars",
+          "team": "Raindrops",
+          "rs": "8.8333",
+          "ded": "0",
+          "ps": "88.3333",
+          "es": "88.3333"
+        },
+        {
+          "rank": "3",
+          "program": "Jersey All Stars",
+          "team": "Tiny Terrors",
+          "rs": "8.5667",
+          "ded": "0",
+          "ps": "85.6667",
+          "es": "85.6667"
+        },
+        {
+          "rank": "4",
+          "program": "Lady Assassins Elite",
+          "team": "Pink Stars",
+          "rs": "8.2333",
+          "ded": "0.5",
+          "ps": "81.8333",
+          "es": "81.8333"
+        },
+        {
+          "rank": "5",
+          "program": "Twisters Elite",
+          "team": "Baby Boltz",
+          "rs": "8",
+          "ded": "0",
+          "ps": "80",
+          "es": "80"
+        },
+        {
+          "rank": "5",
+          "program": "The Stingray Allstars",
+          "team": "Boss Babies",
+          "rs": "8",
+          "ded": "0",
+          "ps": "80",
+          "es": "80"
+        }
+      ]
+    },
+    {
+      "div": "L1.1 Mini - PREP",
+      "rnd": "Finals",
+      "rows": [
+        {
+          "rank": "1",
+          "program": "NJ Premier All Stars",
+          "team": "Mini Majesty",
+          "rs": "40.6",
+          "ded": "0",
+          "ps": "95.5294",
+          "es": "95.5294"
+        },
+        {
+          "rank": "2",
+          "program": "Coast Cheer",
+          "team": "Stingrays (Mini 1.1)",
+          "rs": "40.5667",
+          "ded": "0.15",
+          "ps": "95.301",
+          "es": "95.301"
+        },
+        {
+          "rank": "3",
+          "program": "M.O.T. All-Stars",
+          "team": "Shooting Stars",
+          "rs": "40.2333",
+          "ded": "0",
+          "ps": "94.6667",
+          "es": "94.6667"
+        },
+        {
+          "rank": "4",
+          "program": "Jersey All Stars",
+          "team": "Little Monsters",
+          "rs": "40.2",
+          "ded": "0",
+          "ps": "94.5882",
+          "es": "94.5882"
+        },
+        {
+          "rank": "5",
+          "program": "World Cup",
+          "team": "Mini Mystic",
+          "rs": "40.0667",
+          "ded": "0",
+          "ps": "94.2745",
+          "es": "94.2745"
+        },
+        {
+          "rank": "6",
+          "program": "Twisters Elite",
+          "team": "Lady Lightning",
+          "rs": "39.8",
+          "ded": "0",
+          "ps": "93.6471",
+          "es": "93.6471"
+        },
+        {
+          "rank": "7",
+          "program": "Star Power Athletics",
+          "team": "Mini Models",
+          "rs": "40",
+          "ded": "0.75",
+          "ps": "93.3676",
+          "es": "93.3676"
+        }
+      ]
+    }
+  ]
+}
