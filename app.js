@@ -591,6 +591,8 @@ function renderOcrClock(o) {
   return `<div class="ocr-clock">
     <div class="ocr-sub">⏱ ${last}</div>
     ${p && p.math ? `<div class="ocr-math">${p.math}</div>` : ""}
+    ${o.calib ? `<div class="ocr-math">🎯 calibrated: banner lag ${o.calib.medianSec}s (n=${o.calib.n}, last ${o.calib.lastSec}s)</div>` : `<div class="ocr-math">🎯 not calibrated yet — using ${ctl.delaySec}s</div>`}
+    <button class="pro-btn truth" data-pro="truth">🎯 This team is on stage NOW (sync tap)</button>
     <div class="ocr-ctl">
       <button class="pro-chip ${ctl.push ? "on" : ""}" data-pro="ocrpush">${ctl.push ? "OCR drives clock: ON" : "OCR drives clock: OFF"}</button>
       <button class="pro-chip" data-pro="ocrdelay">Delay ${ctl.delaySec}s ✎</button>
@@ -684,6 +686,18 @@ function renderProBar() {
       ? ENTRIES.find(e => e.date === currentDay && e.order === browseOrder)
       : stage.entry;
     const act = b.dataset.pro;
+    if (act === "truth") {
+      const t = stage.entry && !stage.entry.is_break ? stage.entry : null;
+      if (!t) { proMsgText = "Wait for a team to be on stage first."; proMsgErr = true; renderProBar(); return; }
+      fetch(`${RTDB_BASE}/jas2027_live/${APP_DATA.active_event_id}/hall_c_truth.json`, {
+        method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ date: currentDay, driftMin: 0, updatedAt: { ".sv": "timestamp" }, order: t.order, team: t.team || t.program })
+      }).then(r => {
+        proMsgText = r.ok ? `🎯 Tap recorded for ${t.team || t.program}. The watcher calibrates when its banner shows up.` : `Tap failed HTTP ${r.status}`;
+        proMsgErr = !r.ok; renderProBar();
+      }).catch(e => { proMsgText = `Tap failed: ${e.message}`; proMsgErr = true; renderProBar(); });
+      return;
+    }
     if (act === "ocrpush" || act === "ocrdelay") {
       const cur = (ocrState && ocrState.ocr && ocrState.ocr.ctl) || { push: true, delaySec: 30 };
       if (act === "ocrpush") writeOcrCtl({ push: !cur.push });

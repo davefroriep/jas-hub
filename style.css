@@ -1154,3 +1154,5 @@ footer.rev-footer {
 .ocr-ctl { display: grid; grid-template-columns: 1.5fr 1fr; gap: 6px; margin-top: 6px; }
 .ocr-ctl .pro-chip { padding: 9px 4px; font-size: 0.74rem; }
 .ocr-ctl .pro-chip.on { background: rgba(34,197,94,0.25); border-color: #22c55e; color: #86efac; }
+
+.pro-btn.truth { margin-top: 8px; padding: 11px 8px; font-size: 0.8rem; background: rgba(99,102,241,0.22); border-color: #6366f1; color: #c7d2fe; }
