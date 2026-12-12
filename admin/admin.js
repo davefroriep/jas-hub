@@ -346,9 +346,9 @@ function pinRoutineOnMat(orderNum) {
   let driftMin = 0;
   if (isCompDay) {
     const now = new Date();
-    const nowMins = now.getHours() * 60 + now.getMinutes();
+    const nowMins = now.getHours() * 60 + now.getMinutes() + (now.getSeconds() - 0.8) / 60;
     const schedMins = parseMinutes(entry.compete);
-    if (schedMins !== null) driftMin = nowMins - schedMins;
+    if (schedMins !== null) driftMin = Math.round(nowMins - schedMins);
   } else if (isLiveActiveForDay(liveState, selectedDay)) {
     driftMin = Number(liveState.driftMin || 0);
   }
@@ -370,14 +370,14 @@ function adRows() {
 
 function adNowMins() {
   const n = new Date();
-  return n.getHours() * 60 + n.getMinutes();
+  return n.getHours() * 60 + n.getMinutes() + (n.getSeconds() + n.getMilliseconds() / 1000 - 0.8) / 60;
 }
 
 function adSetUp(entry, minsUp) {
   if (getTodayIso() !== selectedDay) { setMsg("Controls only work on the competition day.", true); return; }
   const sched = parseMinutes(entry.compete);
   if (sched === null) return;
-  const drift = adNowMins() + minsUp - sched;
+  const drift = Math.round(adNowMins() + minsUp - sched);
   const who = entry.team || entry.program;
   adBrowse = null;
   centerPending = true;

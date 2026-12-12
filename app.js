@@ -602,9 +602,10 @@ async function pushLiveFromApp(payload, okMsg) {
   }
 }
 
+// fractional minutes, minus ~0.8s human reaction, so a tap rounds to the nearest minute instead of truncating
 function proNowMins() {
   const n = new Date();
-  return n.getHours() * 60 + n.getMinutes();
+  return n.getHours() * 60 + n.getMinutes() + (n.getSeconds() + n.getMilliseconds() / 1000 - 0.8) / 60;
 }
 
 // minsUp = 0 -> on the mat right now; >0 -> goes up in N minutes (fixes the offset during breaks / lunch)
@@ -612,7 +613,7 @@ function proSetUp(entry, minsUp, suffix = "") {
   if (getTodayIso() !== currentDay) { proMsgText = "Controls only work on the competition day."; proMsgErr = true; renderProBar(); return; }
   const sched = parseMinutes(entry.compete);
   if (sched === null) return;
-  const drift = proNowMins() + minsUp - sched;
+  const drift = Math.round(proNowMins() + minsUp - sched);
   const who = entry.team || entry.program;
   pushLiveFromApp(
     { active: true, order: minsUp === 0 ? entry.order : 0, driftMin: drift },
