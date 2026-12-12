@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b111e" />
+  <title>Jersey All Stars — Live Scores</title>
+  <link rel="icon" type="image/png" sizes="192x192" href="../icon-192.png" />
+  <style>
+    :root {
+      --bg: #070b14;
+      --card: #101829;
+      --card2: #132033;
+      --teal: #2dd4bf;
+      --purple: #c4b5fd;
+      --gold: #fde68a;
+      --red: #fca5a5;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: rgba(148, 163, 184, 0.18);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      padding: 12px 12px 32px;
+      max-width: 560px;
+      margin: 0 auto;
+      -webkit-font-smoothing: antialiased;
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: rgba(148, 163, 184, 0.12);
+      border: 1px solid var(--border);
+      color: var(--text);
+      text-decoration: none;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 6px 11px;
+      border-radius: 999px;
+    }
+    .top-actions { display: flex; gap: 6px; }
+    .btn-pill {
+      background: rgba(45, 212, 191, 0.14);
+      border: 1px solid rgba(45, 212, 191, 0.35);
+      color: var(--teal);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 6px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      text-decoration: none;
+    }
+    .hero-header {
+      background: linear-gradient(135deg, #0f1d32 0%, #191636 100%);
+      border: 1px solid rgba(45, 212, 191, 0.35);
+      border-radius: 16px;
+      padding: 14px 16px;
+      margin-bottom: 12px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+    }
+    .brand-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+    .brand-pill {
+      background: linear-gradient(90deg, #2dd4bf, #a78bfa);
+      color: #06101c;
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: 0.8px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      text-transform: uppercase;
+    }
+    .count-pill {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--purple);
+    }
+    .event-title {
+      font-size: 19px;
+      font-weight: 900;
+      line-height: 1.15;
+    }
+    .meta-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 5px;
+      font-size: 11px;
+      color: var(--muted);
+      gap: 8px;
+    }
+    .meta-row a { color: var(--teal); text-decoration: none; font-weight: 700; }
+
+    .section-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin: 12px 2px 8px;
+    }
+    .section-title {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.7px;
+      text-transform: uppercase;
+      color: var(--purple);
+    }
+    .hint { font-size: 11px; color: var(--muted); }
+
+    .team-card {
+      background: linear-gradient(145deg, #112233 0%, #161b33 100%);
+      border: 1px solid rgba(196, 181, 253, 0.25);
+      border-radius: 14px;
+      margin-bottom: 10px;
+      overflow: hidden;
+      transition: border-color 0.15s ease;
+    }
+    .team-card.is-new {
+      border-color: var(--teal);
+      box-shadow: 0 0 16px rgba(45, 212, 191, 0.16);
+    }
+    .team-summary {
+      width: 100%;
+      background: none;
+      border: none;
+      color: inherit;
+      text-align: left;
+      padding: 12px 14px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .team-left { min-width: 0; flex: 1; }
+    .team-name-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .team-name {
+      font-size: 16px;
+      font-weight: 900;
+      color: #fff;
+    }
+    .div-sub {
+      font-size: 11.5px;
+      color: #cbd5e1;
+      margin-top: 2px;
+      font-weight: 600;
+    }
+    .pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 7px;
+    }
+    .pill {
+      font-size: 9.5px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 6px;
+      letter-spacing: 0.2px;
+      white-space: nowrap;
+    }
+    .pill-new { background: var(--teal); color: #042f2e; border-radius: 999px; }
+    .pill-teal { background: rgba(45, 212, 191, 0.15); color: #5eead4; border: 1px solid rgba(45, 212, 191, 0.35); }
+    .pill-red { background: rgba(248, 113, 113, 0.18); color: var(--red); border: 1px solid rgba(248, 113, 113, 0.4); }
+    .pill-gold { background: rgba(251, 191, 36, 0.18); color: var(--gold); border: 1px solid rgba(251, 191, 36, 0.45); }
+    .pill-dim { background: rgba(148, 163, 184, 0.12); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.25); }
+
+    .team-right {
+      text-align: right;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+    }
+    .score-val {
+      font-size: 20px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      color: #fff;
+      line-height: 1.05;
+    }
+    .rank-line {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--teal);
+      margin-top: 2px;
+    }
+    .rank-line.first { color: var(--gold); }
+    .chev {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 3px;
+      transition: transform 0.18s ease;
+    }
+    .team-card.open .chev { transform: rotate(180deg); color: var(--teal); }
+
+    .team-detail {
+      display: none;
+      border-top: 1px solid rgba(148, 163, 184, 0.16);
+      background: rgba(7, 11, 20, 0.55);
+      padding: 10px 12px 12px;
+    }
+    .team-card.open .team-detail { display: block; }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    .stat-box {
+      background: rgba(16, 24, 41, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      border-radius: 8px;
+      padding: 6px 4px;
+      text-align: center;
+    }
+    .stat-lbl { font-size: 8.5px; color: var(--muted); font-weight: 800; letter-spacing: 0.4px; }
+    .stat-num { font-size: 12.5px; font-weight: 800; color: #fff; margin-top: 2px; font-variant-numeric: tabular-nums; }
+
+    table.standings {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11px;
+    }
+    table.standings th {
+      font-size: 9px;
+      font-weight: 800;
+      color: #64748b;
+      text-align: left;
+      padding: 3px 4px 5px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+    }
+    table.standings td {
+      padding: 6px 4px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+      font-variant-numeric: tabular-nums;
+      color: #cbd5e1;
+    }
+    table.standings tr:last-child td { border-bottom: none; }
+    table.standings tr.jas-row td {
+      background: rgba(45, 212, 191, 0.14);
+      color: #fff;
+      font-weight: 800;
+    }
+    table.standings tr.jas-row td:first-child { border-top-left-radius: 6px; border-bottom-left-radius: 6px; color: var(--teal); }
+    table.standings tr.jas-row td:last-child { border-top-right-radius: 6px; border-bottom-right-radius: 6px; color: #5eead4; }
+    .c-rnk { width: 28px; font-weight: 700; }
+    .c-num, .c-score { text-align: right !important; width: 50px; }
+    .c-score { font-weight: 800; color: #fff; width: 58px; }
+    .jas-tag {
+      background: var(--teal);
+      color: #042f2e;
+      font-size: 8.5px;
+      font-weight: 900;
+      padding: 1px 4px;
+      border-radius: 4px;
+      margin-right: 4px;
+    }
+    .other-prog { color: var(--muted); }
+    .ded-hit { color: var(--red); font-weight: 700; }
+    .ded-zero { color: #64748b; }
+
+    .waiting-card {
+      background: rgba(16, 24, 41, 0.65);
+      border: 1px dashed rgba(148, 163, 184, 0.25);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-top: 12px;
+    }
+    .waiting-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+    .wait-chip {
+      background: rgba(148, 163, 184, 0.1);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      color: #cbd5e1;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 9px;
+      border-radius: 999px;
+    }
+    .empty-msg {
+      text-align: center;
+      color: var(--muted);
+      padding: 28px 14px;
+      font-size: 13px;
+    }
+    .rev-footer {
+      text-align: center;
+      font-size: 10px;
+      color: #64748b;
+      margin-top: 18px;
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <a class="back-btn" href="../">← Tracker</a>
+    <div class="top-actions">
+      <button id="btn-toggle-all" class="btn-pill" type="button">Expand All</button>
+      <button id="btn-refresh" class="btn-pill" type="button">↻ Refresh</button>
+    </div>
+  </div>
+
+  <div class="hero-header">
+    <div class="brand-row">
+      <span class="brand-pill">Jersey All Stars</span>
+      <span id="posted-count" class="count-pill">Loading...</span>
+    </div>
+    <div id="event-title" class="event-title">2026 Encore Philly Showdown</div>
+    <div class="meta-row">
+      <span id="updated-at">Checking live scores...</span>
+      <a id="varsity-link" href="https://tv.varsity.com/events/16156285-2026-encore-philly-showdown/results" target="_blank" rel="noopener">Varsity TV ↗</a>
+    </div>
+  </div>
+
+  <div class="section-bar">
+    <span class="section-title">Posted Scores</span>
+    <span class="hint">Tap any team for rivals &amp; breakdown</span>
+  </div>
+
+  <div id="teams-container">
+    <div class="empty-msg">Loading scores...</div>
+  </div>
+
+  <div id="waiting-container"></div>
+
+  <div class="rev-footer">Rev v1.31 — 2026-12-12 16:20</div>
+
+  <script>
+    const ALL_JAS = [
+      "Tiny Terrors", "Little Monsters", "Sirens", "Sinners",
+      "Evil Queens", "Sea Witches", "Wicked", "Kryptonite", "White Walkers"
+    ];
+    let allExpanded = false;
+
+    function esc(s) {
+      return String(s ?? "").replace(/[&<>"']/g, c => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+    }
+    function fmtScore(v) {
+      const f = Number(v);
+      if (!Number.isFinite(f)) return esc(v);
+      let s = f.toFixed(4).replace(/0+$/, "").replace(/\.$/, "");
+      if (!s.includes(".")) s += ".00";
+      else if (s.split(".")[1].length === 1) s += "0";
+      return s;
+    }
+
+    function renderScores(data) {
+      document.getElementById("event-title").textContent = data.event_title || "2026 Encore Philly Showdown";
+      if (data.results_url) document.getElementById("varsity-link").href = data.results_url;
+      document.getElementById("updated-at").textContent = data.updated_display
+        ? `Updated ${data.updated_display}`
+        : "Live";
+
+      const divs = data.divisions || [];
+      const recentSet = new Set(data.recent_keys || []);
+      const postedNames = new Set();
+      const cards = [];
+
+      for (const div of divs) {
+        const rows = div.rows || [];
+        const total = rows.length;
+        const leader = rows.reduce((m, r) => Math.max(m, Number(r.ps) || 0), 0);
+
+        for (const r of rows) {
+          if ((r.program || "").toLowerCase() !== "jersey all stars") continue;
+          postedNames.add(r.team);
+          const key = `${r.team}|${div.div}|${div.rnd || ""}`;
+          const isNew = recentSet.has(key);
+          const ded = Number(r.ded) || 0;
+          const ps = Number(r.ps) || 0;
+          const rankInt = parseInt(r.rank, 10);
+          const gap = ps - leader;
+
+          const dedPill = ded === 0
+            ? `<span class="pill pill-teal">HIT ZERO</span>`
+            : `<span class="pill pill-red">DED -${ded}</span>`;
+          const gapPill = rankInt === 1
+            ? `<span class="pill pill-gold">1ST PLACE</span>`
+            : `<span class="pill pill-dim">${gap.toFixed(2)} vs 1st</span>`;
+          const newPill = isNew ? `<span class="pill pill-new">NEW</span>` : "";
+
+          const tableRows = rows.map(row => {
+            const isJas = (row.program || "").toLowerCase() === "jersey all stars";
+            const rDed = Number(row.ded) || 0;
+            const label = isJas
+              ? `<span class="jas-tag">JAS</span>${esc(row.team)}`
+              : `<span class="other-prog">${esc(row.program)}</span> · ${esc(row.team)}`;
+            return `
+              <tr class="${isJas ? "jas-row" : ""}">
+                <td class="c-rnk">#${esc(row.rank)}</td>
+                <td>${label}</td>
+                <td class="c-num">${fmtScore(row.rs)}</td>
+                <td class="c-num ${rDed === 0 ? "ded-zero" : "ded-hit"}">${rDed === 0 ? "0" : "-" + rDed}</td>
+                <td class="c-score">${fmtScore(row.ps)}</td>
+              </tr>
+            `;
+          }).join("");
+
+          cards.push(`
+            <div class="team-card ${isNew ? "is-new open" : ""}">
+              <button class="team-summary" type="button" onclick="this.parentElement.classList.toggle('open')">
+                <div class="team-left">
+                  <div class="team-name-row">
+                    <span class="team-name">${esc(r.team)}</span>
+                    ${newPill}
+                  </div>
+                  <div class="div-sub">${esc(div.div)}${div.rnd ? " · " + esc(div.rnd) : ""}</div>
+                  <div class="pills">
+                    ${dedPill}
+                    ${gapPill}
+                  </div>
+                </div>
+                <div class="team-right">
+                  <span class="score-val">${fmtScore(r.ps)}</span>
+                  <span class="rank-line ${rankInt === 1 ? "first" : ""}">#${esc(r.rank)} of ${total}</span>
+                  <span class="chev">▾</span>
+                </div>
+              </button>
+              <div class="team-detail">
+                <div class="stat-grid">
+                  <div class="stat-box"><div class="stat-lbl">RAW</div><div class="stat-num">${fmtScore(r.rs)}</div></div>
+                  <div class="stat-box"><div class="stat-lbl">DED</div><div class="stat-num">${ded === 0 ? "0.00" : "-" + ded}</div></div>
+                  <div class="stat-box"><div class="stat-lbl">SCORE</div><div class="stat-num">${fmtScore(r.ps)}</div></div>
+                  <div class="stat-box"><div class="stat-lbl">VS 1ST</div><div class="stat-num">${rankInt === 1 ? "LEADER" : gap.toFixed(2)}</div></div>
+                </div>
+                <table class="standings">
+                  <thead><tr><th class="c-rnk">RNK</th><th>TEAM</th><th class="c-num">RAW</th><th class="c-num">DED</th><th class="c-score">SCORE</th></tr></thead>
+                  <tbody>${tableRows}</tbody>
+                </table>
+              </div>
+            </div>
+          `);
+        }
+      }
+
+      document.getElementById("posted-count").textContent = `${postedNames.size} / ${ALL_JAS.length} Posted`;
+      document.getElementById("teams-container").innerHTML = cards.length
+        ? cards.join("")
+        : `<div class="empty-msg">No Jersey All Stars scores posted yet.</div>`;
+
+      const waiting = ALL_JAS.filter(t => !postedNames.has(t));
+      document.getElementById("waiting-container").innerHTML = waiting.length
+        ? `<div class="waiting-card">
+             <div class="section-title">Waiting on Scores (${waiting.length})</div>
+             <div class="waiting-list">${waiting.map(t => `<span class="wait-chip">${esc(t)}</span>`).join("")}</div>
+           </div>`
+        : "";
+    }
+
+    async function loadScores() {
+      try {
+        const res = await fetch(`../data/scores_data.json?t=${Date.now()}`, { cache: "no-store" });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        renderScores(data);
+      } catch (err) {
+        document.getElementById("teams-container").innerHTML =
+          `<div class="empty-msg">Could not load scores yet (${esc(err.message)}).</div>`;
+      }
+    }
+
+    document.getElementById("btn-toggle-all").addEventListener("click", () => {
+      allExpanded = !allExpanded;
+      document.querySelectorAll(".team-card").forEach(c => c.classList.toggle("open", allExpanded));
+      document.getElementById("btn-toggle-all").textContent = allExpanded ? "Collapse All" : "Expand All";
+    });
+    document.getElementById("btn-refresh").addEventListener("click", loadScores);
+
+    loadScores();
+  </script>
+</body>
+</html>

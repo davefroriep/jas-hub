@@ -1,9 +1,9 @@
-const CACHE_NAME = 'jas-hub-v1.30';
+const CACHE_NAME = 'jas-hub-v1.31';
 const CORE_ASSETS = [
   './',
   './index.html',
-  './style.css?v=1.30',
-  './app.js?v=1.30',
+  './style.css?v=1.31',
+  './app.js?v=1.31',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
@@ -35,7 +35,7 @@ self.addEventListener('fetch', event => {
   if (url.hostname.includes('firebaseio.com') || url.hostname.includes('googleapis.com') || url.hostname.includes('gstatic.com')) {
     return;
   }
-  if (url.pathname.includes('/admin/')) {
+  if (url.pathname.includes('/admin/') || url.pathname.endsWith('scores_data.json')) {
     event.respondWith(fetch(event.request));
     return;
   }
