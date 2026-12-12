@@ -196,7 +196,11 @@
       background: rgba(148, 163, 184, 0.16);
       color: var(--text-dim);
     }
+    .pin-quick { display: grid; grid-template-columns: 1fr 1.6fr 1fr; gap: 8px; margin-top: 10px; }
+    .pin-quick .big-action-btn small { display: block; font-size: 0.64rem; font-weight: 700; opacity: 0.85; margin-top: 1px; }
+    .est-row { outline: 2px solid rgba(245,158,11,0.6); outline-offset: -2px; }
     .routine-scroll {
+      position: relative;
       margin-top: 8px;
       max-height: 360px;
       overflow-y: auto;
@@ -281,15 +285,24 @@
         <span class="search-icon">🔍</span>
         <input id="admin-search" class="search-input" type="search" placeholder="Search #, team, gym, or division..." autocomplete="off" />
       </div>
+      <div class="pin-quick">
+        <button id="btn-pin-prev" class="big-action-btn" type="button">◀ Back</button>
+        <button id="btn-pin-est" class="big-action-btn ontime" type="button">📍 Pin est. now</button>
+        <button id="btn-pin-next" class="big-action-btn" type="button">Next ▶</button>
+      </div>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px; font-size:0.72rem; color:var(--text-dim); font-weight:700;">
+        <span id="pin-focus-lbl"></span>
+        <button id="btn-jump-est" class="link-btn" type="button">🎯 Scroll to now</button>
+      </div>
       <div id="admin-routine-list" class="routine-scroll"></div>
     </section>
 
     <footer class="rev-footer">
       <div>Jersey All Stars (Toms River, NJ) — Unlisted Admin Controller</div>
-      <div style="margin-top:4px; font-weight:700; color:var(--text-muted);">Rev v1.12 — 2026-12-11 14:49</div>
+      <div style="margin-top:4px; font-weight:700; color:var(--text-muted);">Rev v1.18 — 2026-12-12 10:25</div>
     </footer>
   </div>
 
-  <script type="module" src="./admin.js"></script>
+  <script type="module" src="./admin.js?v=1.18"></script>
 </body>
 </html>

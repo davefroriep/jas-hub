@@ -10,6 +10,7 @@ let EVENT = null;
 let ENTRIES = [];
 let selectedDay = getTodayIso() === "2026-12-13" ? "2026-12-13" : "2026-12-12";
 let liveState = null;
+let centerPending = true; // auto-scroll picker to the estimated on-mat routine
 
 const $ = id => document.getElementById(id);
 
@@ -50,6 +51,49 @@ function isLiveActiveForDay(val, dayStr) {
 
 function countTeamsUntil(dateStr, liveOrder, targetOrder) {
   return ENTRIES.filter(x => x.date === dateStr && !x.is_break && x.order > liveOrder && x.order <= targetOrder).length;
+}
+
+// Best guess of who is on the mat right now: wall clock minus hall drift, never behind the pinned routine
+function getEstOrder() {
+  if (getTodayIso() !== selectedDay) return null;
+  const active = isLiveActiveForDay(liveState, selectedDay);
+  const d = active ? Number(liveState.driftMin || 0) : 0;
+  const pinned = active ? Number(liveState.order || 0) : 0;
+  const now = new Date();
+  const eff = now.getHours() * 60 + now.getMinutes() - d;
+  const rows = ENTRIES.filter(e => e.date === selectedDay && !e.is_break).sort((a, b) => a.order - b.order);
+  let est = 0;
+  for (const e of rows) {
+    const m = parseMinutes(e.compete);
+    if (m !== null && m <= eff) est = e.order;
+  }
+  return Math.max(est, pinned) || (rows[0] ? rows[0].order : null);
+}
+
+function getFocusOrder() {
+  const active = isLiveActiveForDay(liveState, selectedDay);
+  const pinned = active ? Number(liveState.order || 0) : 0;
+  return pinned || getEstOrder();
+}
+
+function stepPin(dir) {
+  const focus = getFocusOrder();
+  const rows = ENTRIES.filter(e => e.date === selectedDay && !e.is_break).sort((a, b) => a.order - b.order);
+  const target = dir > 0
+    ? rows.find(e => e.order > (focus || 0))
+    : [...rows].reverse().find(e => e.order < (focus || 1e9));
+  if (!target) { setMsg(dir > 0 ? "No later routine." : "No earlier routine.", true); return; }
+  centerPending = true;
+  pinRoutineOnMat(target.order);
+}
+
+function centerOnEst(smooth = false) {
+  const box = $("admin-routine-list");
+  const est = getEstOrder();
+  if (!box || !est) return;
+  const row = $(`admin-row-${est}`);
+  if (!row) return;
+  box.scrollTo({ top: Math.max(0, row.offsetTop - box.clientHeight / 2 + row.clientHeight / 2), behavior: smooth ? "smooth" : "auto" });
 }
 
 function setMsg(text, isErr = false) {
@@ -177,6 +221,7 @@ function renderRoutinePicker() {
   const active = isLiveActiveForDay(liveState, selectedDay);
   const liveOrder = active ? Number(liveState.order || 0) : 0;
   const d = active ? Number(liveState.driftMin || 0) : 0;
+  const estOrder = getEstOrder();
 
   let rows = ENTRIES.filter(e => e.date === selectedDay && !e.is_break);
   if (q) {
@@ -195,15 +240,17 @@ function renderRoutinePicker() {
     let cls = "feed-row";
     if (e.is_jas) cls += " jas-row";
     if (isNow) cls += " live-now-row";
+    const isEst = estOrder === e.order && !isNow;
+    if (isEst) cls += " est-row";
     return `
-      <div class="${cls}">
+      <div class="${cls}" id="admin-row-${e.order}">
         <div class="fr-time">
           <div class="fr-sched">${e.compete}</div>
           ${est ? `<div class="fr-est">~${est}</div>` : ""}
           <div class="fr-order">#${e.order}</div>
         </div>
         <div class="fr-body">
-          <div class="fr-title">${e.is_jas ? "★ " : ""}${e.program}${e.team ? " — " + e.team : ""}</div>
+          <div class="fr-title">${e.is_jas ? "★ " : ""}${e.program}${e.team ? " — " + e.team : ""}${isEst ? ' <span class="pv-badge urgent">~ NOW (est)</span>' : ""}</div>
           <div class="fr-sub">${e.division}</div>
         </div>
         <button type="button" class="spot-btn" data-pin-order="${e.order}">${isNow ? "✓ On Mat" : "📍 On Mat"}</button>
@@ -212,8 +259,23 @@ function renderRoutinePicker() {
   }).join("");
 
   document.querySelectorAll("[data-pin-order]").forEach(btn => {
-    btn.addEventListener("click", () => pinRoutineOnMat(Number(btn.dataset.pinOrder)));
+    btn.addEventListener("click", () => { centerPending = true; pinRoutineOnMat(Number(btn.dataset.pinOrder)); });
   });
+
+  // Quick-action labels
+  const focus = getFocusOrder();
+  const fe = focus ? ENTRIES.find(x => x.date === selectedDay && x.order === focus) : null;
+  const estE = estOrder ? ENTRIES.find(x => x.date === selectedDay && x.order === estOrder) : null;
+  $("btn-pin-est").innerHTML = estE
+    ? `📍 Pin est. now<small>#${estE.order} ${estE.team || estE.program}</small>`
+    : `📍 Pin est. now<small>comp day only</small>`;
+  $("btn-pin-est").disabled = !estE;
+  $("pin-focus-lbl").textContent = fe ? `Now: #${fe.order} ${fe.team || fe.program}` : "";
+
+  if (centerPending && !q && rows.length) {
+    centerPending = false;
+    centerOnEst();
+  }
 }
 
 function renderAll() {
@@ -310,6 +372,7 @@ async function init() {
 document.querySelectorAll(".day-tab").forEach(btn => {
   btn.addEventListener("click", () => {
     selectedDay = btn.dataset.date;
+    centerPending = true;
     syncDayTabs();
     renderAll();
   });
@@ -363,6 +426,19 @@ $("btn-admin-refresh").addEventListener("click", () => {
   fetchLiveState().then(() => setMsg("Synced from Firebase."));
 });
 
-$("admin-search").addEventListener("input", renderRoutinePicker);
+$("admin-search").addEventListener("input", () => {
+  if (!$("admin-search").value.trim()) centerPending = true;
+  renderRoutinePicker();
+});
+$("btn-pin-next").addEventListener("click", () => stepPin(1));
+$("btn-pin-prev").addEventListener("click", () => stepPin(-1));
+$("btn-pin-est").addEventListener("click", () => {
+  const est = getEstOrder();
+  if (est) { centerPending = true; pinRoutineOnMat(est); }
+});
+$("btn-jump-est").addEventListener("click", () => { $("admin-search").value = ""; centerPending = true; renderRoutinePicker(); });
+
+// Keep the "~ NOW" marker current without moving the user's scroll
+setInterval(() => { if (APP_DATA) { const keep = $("admin-routine-list").scrollTop; renderRoutinePicker(); $("admin-routine-list").scrollTop = keep; } }, 60000);
 
 init();
