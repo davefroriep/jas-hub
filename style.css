@@ -1121,3 +1121,9 @@ footer.rev-footer {
   color: #fff; text-decoration: none; font-weight: 800; font-size: 0.86rem;
 }
 .doc-link small { display: block; font-weight: 600; font-size: 0.7rem; color: var(--text-muted); margin-top: 1px; }
+
+.stage-tag { display: inline-block; margin-top: 6px; padding: 3px 10px; border-radius: 999px; font-size: 0.78rem; font-weight: 900; }
+.stage-tag:empty { display: none; }
+.stage-tag.jas { background: rgba(245,158,11,0.25); color: #fcd34d; }
+.stage-tag.rival { background: rgba(239,68,68,0.22); color: #fca5a5; }
+.stage-tag.none { background: rgba(148,163,184,0.14); color: var(--text-dim); font-weight: 700; }

@@ -417,6 +417,26 @@ function renderLiveStrip(animDir = 0) {
     }
   }
 
+  // Jersey relevance tag: is this routine a JAS team, or competing in a JAS division?
+  const tagEl = $("stage-tag");
+  tagEl.className = "stage-tag";
+  tagEl.textContent = "";
+  if (shown && !shown.is_break) {
+    if (shown.is_jas) {
+      tagEl.textContent = "★ JERSEY ALL STARS";
+      tagEl.classList.add("jas");
+    } else {
+      const rivalJas = ENTRIES.filter(e => e.date === currentDay && e.is_jas && e.division === shown.division);
+      if (rivalJas.length) {
+        tagEl.textContent = `🏆 COMPETES vs ${rivalJas.map(j => j.team).join(" & ")}`;
+        tagEl.classList.add("rival");
+      } else {
+        tagEl.textContent = "Not in a Jersey division";
+        tagEl.classList.add("none");
+      }
+    }
+  }
+
   if (animDir !== 0) {
     const body = $("stage-body");
     body.classList.remove("slide-left", "slide-right");
