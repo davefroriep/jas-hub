@@ -394,18 +394,19 @@ function renderStageCard() {
   const active = isLiveActiveForDay(liveState, selectedDay);
   const d = active ? Number(liveState.driftMin || 0) : 0;
   const curOrder = getEstOrder();
-  const cands = curOrder ? rows.filter(e => e.order > curOrder) : [];
-  if (adBrowse !== null && !cands.some(e => e.order === adBrowse)) adBrowse = null;
+  if (adBrowse !== null && (!curOrder || !rows.some(e => e.order === adBrowse) || adBrowse === curOrder)) adBrowse = null;
   const browsing = adBrowse !== null;
   const shown = browsing ? rows.find(e => e.order === adBrowse) : (curOrder ? rows.find(e => e.order === curOrder) : null);
-  const offsetN = browsing ? cands.filter(e => e.order <= adBrowse).length : 0;
+  const posOf = o => rows.filter(e => e.order <= o).length;
+  const offsetN = browsing ? posOf(adBrowse) - posOf(curOrder) : 0;
+  const cursor = browsing ? adBrowse : curOrder;
   const strip = $("ad-strip");
   strip.classList.remove("is-live", "is-jas-stage", "is-preview");
 
   $("ad-drift").textContent = d > 0 ? `+${d}m behind` : (d < 0 ? `${d}m ahead` : "On time (±0m)");
   $("ad-drift").className = "drift-pill" + (d > 2 ? " late" : (d < -2 ? " early" : ""));
-  $("ad-prev").disabled = !browsing;
-  $("ad-next").disabled = !cands.some(e => e.order > (browsing ? adBrowse : curOrder));
+  $("ad-prev").disabled = !curOrder || !rows.some(e => e.order < cursor);
+  $("ad-next").disabled = !curOrder || !rows.some(e => e.order > cursor);
   $("ad-golive").style.display = browsing ? "inline-flex" : "none";
 
   const badge = $("ad-badge");
@@ -428,7 +429,7 @@ function renderStageCard() {
     $("ad-order").textContent = `#${shown.order}`;
     strip.classList.add(shown.is_jas ? "is-jas-stage" : (browsing ? "is-preview" : "is-live"));
     if (browsing) strip.classList.add("is-preview");
-    if (browsing) { badge.textContent = `+${offsetN}`; badge.classList.add("preview"); }
+    if (browsing) { badge.textContent = offsetN > 0 ? `+${offsetN}` : `${offsetN}`; badge.classList.add("preview"); }
     else { badge.textContent = "ON STAGE (EST)"; badge.classList.add("live"); }
     if (shown.is_jas) { tag.textContent = "★ JERSEY ALL STARS"; tag.classList.add("jas"); }
     else {
@@ -437,8 +438,8 @@ function renderStageCard() {
       else { tag.textContent = "Not in a Jersey division"; tag.classList.add("none"); }
     }
     const name = shown.team || shown.program;
-    if (!browsing) {
-      actions += `<button class="pro-btn primary" data-ad="onmat">📍 On Mat: ${name}</button>`;
+    if (!browsing || offsetN < 0) {
+      actions += `<button class="pro-btn primary" data-ad="onmat">📍 On Mat: ${name}${offsetN < 0 ? " (move back)" : ""}</button>`;
     } else {
       actions += `<div class="pro-lbl">⏱ ${name} goes up in…</div><div class="pro-chips">
         <button class="pro-chip" data-ad="up" data-m="0">Now</button>
@@ -455,17 +456,12 @@ function renderStageCard() {
 
 function adStep(dir) {
   const curOrder = getEstOrder();
-  const cands = curOrder ? adRows().filter(e => e.order > curOrder) : [];
+  if (!curOrder) return;
+  const rows = adRows();
   const cur = adBrowse === null ? curOrder : adBrowse;
-  if (dir > 0) {
-    const n = cands.find(e => e.order > cur);
-    if (!n) return;
-    adBrowse = n.order;
-  } else {
-    if (adBrowse === null) return;
-    const p = [...cands].reverse().find(e => e.order < adBrowse);
-    adBrowse = p ? p.order : null;
-  }
+  const t = dir > 0 ? rows.find(e => e.order > cur) : [...rows].reverse().find(e => e.order < cur);
+  if (!t) return;
+  adBrowse = t.order === curOrder ? null : t.order;
   renderStageCard();
 }
 

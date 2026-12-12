@@ -290,26 +290,37 @@ function getEffectiveStageState(dayStr, live) {
 // ── Swipeable On-Stage Card: browse upcoming teams (+1, +2, +3…) ──
 let browseOrder = null; // absolute hall order being previewed; null = live "On Stage"
 
-function getBrowseCandidates(stage) {
+function getBrowseList() {
   return ENTRIES
-    .filter(e => e.date === currentDay && !e.is_break && e.order > stage.order)
+    .filter(e => e.date === currentDay && !e.is_break)
     .sort((a, b) => a.order - b.order);
+}
+
+// Signed distance (in real teams, breaks skipped) between the live stage and an order: +N ahead, -N behind
+function browseOffsetOf(stage, order) {
+  const list = getBrowseList();
+  const posOf = o => list.filter(e => e.order <= o).length;
+  const stagePos = posOf(stage.order);
+  let off = posOf(order) - stagePos;
+  if (stage.entry && stage.entry.is_break && order < stage.order) off -= 1;
+  return off;
+}
+
+function fmtOffset(n) {
+  return n > 0 ? `+${n}` : `${n}`;
 }
 
 function stepBrowse(dir) {
   const live = getActiveLive();
   const stage = getEffectiveStageState(currentDay, live);
-  const list = getBrowseCandidates(stage);
+  const list = getBrowseList();
   const cur = browseOrder === null ? stage.order : browseOrder;
-  if (dir > 0) {
-    const n = list.find(e => e.order > cur);
-    if (!n) return;
-    browseOrder = n.order;
-  } else {
-    if (browseOrder === null) return;
-    const prev = [...list].reverse().find(e => e.order < browseOrder);
-    browseOrder = prev ? prev.order : null;
-  }
+  const target = dir > 0
+    ? list.find(e => e.order > cur)
+    : [...list].reverse().find(e => e.order < cur);
+  if (!target) return;
+  const liveIsTeam = stage.entry && !stage.entry.is_break;
+  browseOrder = (liveIsTeam && target.order === stage.order) ? null : target.order;
   renderLiveStrip(dir);
 }
 
@@ -333,16 +344,18 @@ function renderLiveStripCore(animDir = 0) {
   nextBar.className = "next-jas-bar";
   mainEl.classList.remove("msg");
 
-  // Drop a stale preview once the live stage has caught up to it
-  if (browseOrder !== null && browseOrder <= stage.order) browseOrder = null;
-  const candidates = getBrowseCandidates(stage);
-  if (browseOrder !== null && !candidates.some(e => e.order === browseOrder)) browseOrder = null;
+  const browseList = getBrowseList();
+  if (browseOrder !== null && !browseList.some(e => e.order === browseOrder)) browseOrder = null;
+  const liveIsTeam = Boolean(stage.entry && !stage.entry.is_break);
+  if (browseOrder !== null && liveIsTeam && browseOrder === stage.order) browseOrder = null;
   const browsing = browseOrder !== null;
-  const offsetN = browsing ? candidates.filter(e => e.order <= browseOrder).length : 0;
-  const hasMore = candidates.some(e => e.order > (browsing ? browseOrder : stage.order));
+  const offsetN = browsing ? browseOffsetOf(stage, browseOrder) : 0;
+  const cursor = browsing ? browseOrder : stage.order;
+  const hasNext = browseList.some(e => e.order > cursor);
+  const hasPrev = browseList.some(e => e.order < cursor);
 
-  $("btn-stage-next").disabled = !hasMore;
-  $("btn-stage-prev").disabled = !browsing;
+  $("btn-stage-next").disabled = !hasNext;
+  $("btn-stage-prev").disabled = !hasPrev;
   goLive.style.display = browsing ? "inline-flex" : "none";
 
   const dayJas = ENTRIES.filter(e => e.date === currentDay && e.is_jas)
@@ -374,7 +387,7 @@ function renderLiveStripCore(animDir = 0) {
     const est = d !== 0 ? getAdjustedTime(shown.compete, { driftMin: d }) : null;
     const timeNote = est ? `Sched ${shown.compete} (Est ${est})` : `Sched ${shown.compete}`;
     if (browsing) {
-      badge.textContent = `+${offsetN}`;
+      badge.textContent = fmtOffset(offsetN);
       badge.classList.add("preview");
     } else {
       badge.textContent = stage.isExact ? "ON STAGE" : "ON STAGE (EST)";
@@ -452,7 +465,7 @@ function renderLiveStripCore(animDir = 0) {
     if (refJas) {
       nextBar.classList.add("urgent");
       const lead = browsing
-        ? `⭐ <strong>${refJas.team}</strong> is +${offsetN}`
+        ? `⭐ <strong>${refJas.team}</strong> is ${fmtOffset(offsetN)}`
         : `🔥 <strong>JAS ON MAT NOW: ${refJas.team}!</strong>`;
       if (nextJas) {
         const tAway = countTeamsUntil(currentDay, refOrder, nextJas.order);
@@ -576,8 +589,9 @@ function renderProBar() {
     : stage.entry;
   const name = shown ? (shown.team || shown.program) : "";
   let html = `<div class="pro-head">⚡ PRO CONTROLS</div>`;
-  if (shown && !shown.is_break && !browsing) {
-    html += `<button class="pro-btn primary" data-pro="onmat">📍 On Mat: ${name}</button>`;
+  const behind = browsing && browseOffsetOf(stage, browseOrder) < 0;
+  if (shown && !shown.is_break && (!browsing || behind)) {
+    html += `<button class="pro-btn primary" data-pro="onmat">📍 On Mat: ${name}${behind ? " (move back)" : ""}</button>`;
   } else if (shown && !shown.is_break && browsing) {
     html += `<div class="pro-lbl">⏱ ${name} goes up in…</div>
       <div class="pro-chips">
@@ -589,7 +603,7 @@ function renderProBar() {
         <button class="pro-chip" data-pro="up" data-m="custom">✎</button>
       </div>`;
   } else {
-    html += `<div class="pro-lbl">Break in progress — swipe ▶ to the next team to set when it goes up.</div>`;
+    html += `<div class="pro-lbl">Break in progress — swipe ◀ ▶ to a team to set it on mat / when it goes up.</div>`;
   }
   html += `<button class="pro-btn clear" data-pro="clear">⏹ Clear offset (back to schedule)</button>`;
   if (proMsgText) html += `<div class="pro-msg${proMsgErr ? " err" : ""}">${proMsgText}</div>`;
