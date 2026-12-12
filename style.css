@@ -1140,3 +1140,11 @@ footer.rev-footer {
 .pro-chip { padding: 12px 0; border-radius: 9px; font-size: 0.9rem; font-weight: 900; border: 1px solid #6366f1; background: rgba(99,102,241,0.2); color: #c7d2fe; cursor: pointer; }
 .pro-msg { margin-top: 7px; font-size: 0.74rem; font-weight: 700; color: #5eead4; }
 .pro-msg.err { color: #fca5a5; }
+
+.ocr-box { margin-bottom: 8px; padding: 7px 9px; border-radius: 8px; background: rgba(148,163,184,0.1); border: 1px solid rgba(148,163,184,0.3); }
+.ocr-box.ok { background: rgba(34,197,94,0.12); border-color: rgba(34,197,94,0.5); }
+.ocr-box.warn { background: rgba(245,158,11,0.12); border-color: rgba(245,158,11,0.5); }
+.ocr-box.none { font-size: 0.74rem; color: var(--text-dim); font-weight: 700; }
+.ocr-top { font-size: 0.82rem; color: #fff; font-weight: 700; }
+.ocr-age { font-size: 0.68rem; color: var(--text-dim); margin-left: 4px; }
+.ocr-sub { font-size: 0.72rem; font-weight: 700; color: #cbd5e1; margin-top: 2px; }

@@ -518,6 +518,8 @@ function renderLiveStripCore(animDir = 0) {
 // ── Power-user mode (?pro=1, unlinked): dial the hall on mat / offset from the parent page ──
 const IS_PRO = new URLSearchParams(location.search).has("pro");
 let proMsgText = "";
+let ocrState = null; // observe-only: never used to shift the clock
+
 let proMsgErr = false;
 
 function renderLiveStrip(animDir = 0) {
@@ -576,6 +578,29 @@ function proSetUp(entry, minsUp) {
   );
 }
 
+function renderOcrCompare(stage) {
+  const o = ocrState && ocrState.ocr;
+  if (!o || o.date !== currentDay) {
+    return `<div class="ocr-box none">👁 OCR: ${o ? "other day" : "no detection yet"}</div>`;
+  }
+  const ageS = Math.max(0, Math.round((Date.now() - Number(o.seenAt || 0)) / 1000));
+  const age = ageS < 90 ? `${ageS}s ago` : `${Math.round(ageS / 60)}m ago`;
+  const list = getBrowseList();
+  const posOf = ord => list.filter(e => e.order <= ord).length;
+  const stagePos = posOf(stage.order || 0);
+  const diff = posOf(o.order) - stagePos;
+  let cmp, cls;
+  if (!stage.order) { cmp = "app has no stage yet"; cls = "warn"; }
+  else if (diff === 0) { cmp = "✓ matches app"; cls = "ok"; }
+  else if (diff > 0) { cmp = `OCR is ${diff} team${diff === 1 ? "" : "s"} AHEAD of app`; cls = "warn"; }
+  else { cmp = `OCR is ${-diff} team${diff === -1 ? "" : "s"} BEHIND app`; cls = "warn"; }
+  const d = Number(o.impliedDriftMin || 0);
+  return `<div class="ocr-box ${cls}">
+    <div class="ocr-top">👁 OCR sees <strong>#${o.order} ${o.team || o.program}</strong> <span class="ocr-age">${age}</span></div>
+    <div class="ocr-sub">${cmp} • implied offset ${d >= 0 ? "+" : ""}${d}m • match ${o.score}%</div>
+  </div>`;
+}
+
 function renderProBar() {
   const bar = $("pro-bar");
   if (!bar) return;
@@ -588,7 +613,7 @@ function renderProBar() {
     ? ENTRIES.find(e => e.date === currentDay && e.order === browseOrder)
     : stage.entry;
   const name = shown ? (shown.team || shown.program) : "";
-  let html = `<div class="pro-head">⚡ PRO CONTROLS</div>`;
+  let html = `<div class="pro-head">⚡ PRO CONTROLS</div>` + renderOcrCompare(stage);
   const behind = browsing && browseOffsetOf(stage, browseOrder) < 0;
   if (shown && !shown.is_break && (!browsing || behind)) {
     html += `<button class="pro-btn primary" data-pro="onmat">📍 On Mat: ${name}${behind ? " (move back)" : ""}</button>`;
@@ -1074,8 +1099,18 @@ function exportIcsCalendar() {
 }
 
 // ── Firebase REST Polling (Zero WebSocket Cap) ───────────────
+async function fetchOcrState() {
+  if (!IS_PRO || !APP_DATA) return;
+  try {
+    const r = await fetch(`${RTDB_BASE}/jas2027_live/${APP_DATA.active_event_id}/hall_c_ocr.json`, { cache: "no-store" });
+    ocrState = r.ok ? await r.json() : null;
+  } catch (e) { /* keep last */ }
+  renderProBar();
+}
+
 async function fetchLivePulse(manual = false) {
   if (!APP_DATA) return;
+  fetchOcrState();
   if (manual) {
     $("conn-text").textContent = "Refreshing...";
   }

@@ -1,9 +1,9 @@
-const CACHE_NAME = 'jas-hub-v1.22';
+const CACHE_NAME = 'jas-hub-v1.23';
 const CORE_ASSETS = [
   './',
   './index.html',
-  './style.css?v=1.22',
-  './app.js?v=1.22',
+  './style.css?v=1.23',
+  './app.js?v=1.23',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
