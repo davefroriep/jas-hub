@@ -1131,7 +1131,11 @@ footer.rev-footer {
 
 /* Power-user controls */
 .pro-bar { margin-top: 9px; padding: 9px; border-radius: 10px; background: rgba(239,68,68,0.08); border: 1px dashed rgba(239,68,68,0.45); }
-.pro-head { font-size: 0.66rem; font-weight: 900; letter-spacing: 0.8px; color: #fca5a5; margin-bottom: 6px; }
+.pro-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap; font-size: 0.66rem; font-weight: 900; letter-spacing: 0.8px; color: #fca5a5; margin-bottom: 6px; }
+.pro-head-actions { display: flex; align-items: center; gap: 5px; }
+.pro-share-btn { display: inline-flex; align-items: center; gap: 4px; padding: 5px 9px; border-radius: 999px; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.2px; text-decoration: none; border: 1px solid rgba(20, 184, 166, 0.65); background: rgba(13, 148, 136, 0.25); color: #5eead4; cursor: pointer; white-space: nowrap; line-height: 1.1; }
+.pro-share-btn.icon-only { padding: 5px 8px; border-color: rgba(148, 163, 184, 0.45); background: rgba(148, 163, 184, 0.14); color: #e2e8f0; }
+.pro-share-btn:active { transform: scale(0.96); }
 .pro-lbl { font-size: 0.78rem; font-weight: 800; color: #e2e8f0; margin-bottom: 6px; }
 .pro-btn { width: 100%; padding: 13px 10px; border-radius: 10px; font-size: 1rem; font-weight: 900; border: 1px solid var(--border); background: var(--surface); color: #fff; cursor: pointer; }
 .pro-btn.primary { background: #16a34a; border-color: #22c55e; }

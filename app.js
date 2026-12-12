@@ -688,6 +688,25 @@ function renderOcrCompare(stage) {
   </div>`;
 }
 
+function getStandardParentUrl() {
+  const u = new URL(window.location.href);
+  u.search = "";
+  u.hash = "";
+  u.pathname = u.pathname.replace(/\/index\.html$/i, "/");
+  return u.toString();
+}
+
+function getParentShareMessage() {
+  const evName = (EVENT && EVENT.event_name) ? EVENT.event_name : "Jersey All Stars";
+  return `${evName} — Live Schedule & Scores: ${getStandardParentUrl()}`;
+}
+
+function buildParentSmsHref() {
+  const body = encodeURIComponent(getParentShareMessage());
+  const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent);
+  return isIos ? `sms:&body=${body}` : `sms:?body=${body}`;
+}
+
 function renderProBar() {
   const bar = $("pro-bar");
   if (!bar) return;
@@ -700,7 +719,13 @@ function renderProBar() {
     ? ENTRIES.find(e => e.date === currentDay && e.order === browseOrder)
     : stage.entry;
   const name = shown ? (shown.team || shown.program) : "";
-  let html = `<div class="pro-head">⚡ PRO CONTROLS</div>` + renderOcrCompare(stage);
+  let html = `<div class="pro-head">
+    <span>⚡ PRO CONTROLS</span>
+    <span class="pro-head-actions">
+      <a class="pro-share-btn" href="${buildParentSmsHref()}" data-pro="sms" title="Text standard parent link via Messages">💬 Text Link</a>
+      <button class="pro-share-btn icon-only" type="button" data-pro="share" aria-label="Share or copy parent link" title="Share or copy parent link">↗</button>
+    </span>
+  </div>` + renderOcrCompare(stage);
   const behind = browsing && browseOffsetOf(stage, browseOrder) < 0;
   if (shown && !shown.is_break && (!browsing || behind)) {
     html += `<button class="pro-btn primary" data-pro="onmat">📍 On Mat: ${name}${behind ? " (move back)" : ""}</button>`;
@@ -734,6 +759,45 @@ function renderProBar() {
       ? ENTRIES.find(e => e.date === currentDay && e.order === browseOrder)
       : stage.entry;
     const act = b.dataset.pro;
+    if (act === "sms") {
+      const url = getStandardParentUrl();
+      navigator.clipboard?.writeText(url).catch(() => {});
+      proMsgText = `💬 Opened Messages with parent link: ${url}`;
+      proMsgErr = false;
+      setTimeout(() => renderProBar(), 60);
+      return;
+    }
+    if (act === "share") {
+      const url = getStandardParentUrl();
+      const text = getParentShareMessage();
+      const title = (EVENT && EVENT.event_name) || "Jersey All Stars";
+      const copyFallback = () => {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(url).then(() => {
+            proMsgText = `📋 Copied parent link: ${url}`;
+            proMsgErr = false;
+            renderProBar();
+          }).catch(() => {
+            prompt("Copy standard parent link:", url);
+          });
+        } else {
+          prompt("Copy standard parent link:", url);
+        }
+      };
+      if (navigator.share) {
+        navigator.share({ title, text, url }).then(() => {
+          proMsgText = `✅ Shared parent link: ${url}`;
+          proMsgErr = false;
+          renderProBar();
+        }).catch(err => {
+          if (err && err.name === "AbortError") return;
+          copyFallback();
+        });
+      } else {
+        copyFallback();
+      }
+      return;
+    }
     if (act === "truth") {
       // Use the card you are LOOKING at (swiped +1/-1 included), not just the app's estimate
       const t = shown && !shown.is_break ? shown : null;
