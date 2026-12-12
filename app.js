@@ -556,6 +556,8 @@ function updateStageTimer() {
   const o = ocrState && ocrState.ocr;
   let startMs = null, src = "est";
   if (!browsing && o && o.date === currentDay && o.order === shown.order && o.startedAt) { startMs = Number(o.startedAt); src = "OCR"; }
+  // A human On Mat / sync tap is the best "start": the timer restarts at the moment you tapped
+  if (!browsing && live && Number(live.order) === shown.order && live.src !== "ocr" && live.updatedAt) { startMs = Number(live.updatedAt) - 800; src = "tap"; }
   if (startMs === null) startMs = estStartMs(shown);
   if (startMs === null || off < 0) { el.style.display = "none"; return; }
   const diff = Date.now() - startMs;
