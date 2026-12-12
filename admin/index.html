@@ -240,6 +240,28 @@
       <div id="admin-hero-sub" class="admin-hero-sub">No active live override — production shows printed FINAL schedule times.</div>
     </section>
 
+    <section id="ad-strip" class="live-strip" style="margin-top:12px;">
+      <div class="live-strip-top">
+        <span id="ad-label">📡 Hall C — On Mat</span>
+        <span id="ad-drift" class="drift-pill">±0m</span>
+      </div>
+      <div class="stage-nav">
+        <button id="ad-prev" class="stage-arrow" type="button" aria-label="Previous team" disabled>‹</button>
+        <div id="ad-body" class="stage-body">
+          <div class="stage-kicker-row">
+            <span id="ad-badge" class="stage-badge live">ON STAGE</span>
+            <span id="ad-order" class="stage-order"></span>
+            <button id="ad-golive" class="go-live-pill" type="button" style="display:none;">● Go Live</button>
+          </div>
+          <div id="ad-main" class="live-stage-main">—</div>
+          <div id="ad-sub" class="live-stage-sub"></div>
+          <div id="ad-tag" class="stage-tag"></div>
+        </div>
+        <button id="ad-next" class="stage-arrow" type="button" aria-label="Next team">›</button>
+      </div>
+      <div id="ad-actions" class="pro-bar"></div>
+    </section>
+
     <section class="admin-card">
       <div class="admin-card-title">
         <span>⏱️ Hall C Time Offset (+/- Minutes)</span>
@@ -299,10 +321,10 @@
 
     <footer class="rev-footer">
       <div>Jersey All Stars (Toms River, NJ) — Unlisted Admin Controller</div>
-      <div style="margin-top:4px; font-weight:700; color:var(--text-muted);">Rev v1.18 — 2026-12-12 10:25</div>
+      <div style="margin-top:4px; font-weight:700; color:var(--text-muted);">Rev v1.21 — 2026-12-12 12:55</div>
     </footer>
   </div>
 
-  <script type="module" src="./admin.js?v=1.18"></script>
+  <script type="module" src="./admin.js?v=1.21"></script>
 </body>
 </html>

@@ -319,7 +319,7 @@ function goLiveStage() {
   renderLiveStrip(-1);
 }
 
-function renderLiveStrip(animDir = 0) {
+function renderLiveStripCore(animDir = 0) {
   const live = getActiveLive();
   const stage = getEffectiveStageState(currentDay, live);
   const strip = $("live-strip");
@@ -500,6 +500,129 @@ function renderLiveStrip(animDir = 0) {
     nextBar.innerHTML = "";
   }
 }
+
+
+// ── Power-user mode (?pro=1, unlinked): dial the hall on mat / offset from the parent page ──
+const IS_PRO = new URLSearchParams(location.search).has("pro");
+let proMsgText = "";
+let proMsgErr = false;
+
+function renderLiveStrip(animDir = 0) {
+  renderLiveStripCore(animDir);
+  renderProBar();
+}
+
+async function pushLiveFromApp(payload, okMsg) {
+  const clean = {
+    active: Boolean(payload.active),
+    order: Math.max(0, Math.min(600, Math.round(Number(payload.order || 0)))),
+    date: currentDay,
+    driftMin: Math.max(-180, Math.min(240, Math.round(Number(payload.driftMin || 0)))),
+    updatedAt: Date.now()
+  };
+  proMsgText = "Saving…"; proMsgErr = false; renderProBar();
+  try {
+    const resp = await fetch(`${RTDB_BASE}/jas2027_live/${APP_DATA.active_event_id}/hall_c.json`, {
+      method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(clean)
+    });
+    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+    const val = await resp.json();
+    if (val && val.active !== false) {
+      cloudLiveState = val;
+      localStorage.setItem(LS_LAST_LIVE, JSON.stringify(val));
+    } else {
+      cloudLiveState = null;
+      localStorage.removeItem(LS_LAST_LIVE);
+    }
+    browseOrder = null;
+    proMsgText = okMsg; proMsgErr = false;
+    renderAll();
+  } catch (err) {
+    proMsgText = `Save failed: ${err.message}`; proMsgErr = true;
+    renderProBar();
+  }
+}
+
+function proNowMins() {
+  const n = new Date();
+  return n.getHours() * 60 + n.getMinutes();
+}
+
+// minsUp = 0 -> on the mat right now; >0 -> goes up in N minutes (fixes the offset during breaks / lunch)
+function proSetUp(entry, minsUp) {
+  if (getTodayIso() !== currentDay) { proMsgText = "Controls only work on the competition day."; proMsgErr = true; renderProBar(); return; }
+  const sched = parseMinutes(entry.compete);
+  if (sched === null) return;
+  const drift = proNowMins() + minsUp - sched;
+  const who = entry.team || entry.program;
+  pushLiveFromApp(
+    { active: true, order: minsUp === 0 ? entry.order : 0, driftMin: drift },
+    minsUp === 0
+      ? `📍 ${who} on mat • ${drift >= 0 ? "+" : ""}${drift}m`
+      : `⏱ ${who} up in ${minsUp}m • offset ${drift >= 0 ? "+" : ""}${drift}m`
+  );
+}
+
+function renderProBar() {
+  const bar = $("pro-bar");
+  if (!bar) return;
+  if (!IS_PRO) { bar.style.display = "none"; return; }
+  bar.style.display = "block";
+  const live = getActiveLive();
+  const stage = getEffectiveStageState(currentDay, live);
+  const browsing = browseOrder !== null;
+  const shown = browsing
+    ? ENTRIES.find(e => e.date === currentDay && e.order === browseOrder)
+    : stage.entry;
+  const name = shown ? (shown.team || shown.program) : "";
+  let html = `<div class="pro-head">⚡ PRO CONTROLS</div>`;
+  if (shown && !shown.is_break && !browsing) {
+    html += `<button class="pro-btn primary" data-pro="onmat">📍 On Mat: ${name}</button>`;
+  } else if (shown && !shown.is_break && browsing) {
+    html += `<div class="pro-lbl">⏱ ${name} goes up in…</div>
+      <div class="pro-chips">
+        <button class="pro-chip" data-pro="up" data-m="0">Now</button>
+        <button class="pro-chip" data-pro="up" data-m="5">5m</button>
+        <button class="pro-chip" data-pro="up" data-m="10">10m</button>
+        <button class="pro-chip" data-pro="up" data-m="15">15m</button>
+        <button class="pro-chip" data-pro="up" data-m="20">20m</button>
+        <button class="pro-chip" data-pro="up" data-m="custom">✎</button>
+      </div>`;
+  } else {
+    html += `<div class="pro-lbl">Break in progress — swipe ▶ to the next team to set when it goes up.</div>`;
+  }
+  html += `<button class="pro-btn clear" data-pro="clear">⏹ Clear offset (back to schedule)</button>`;
+  if (proMsgText) html += `<div class="pro-msg${proMsgErr ? " err" : ""}">${proMsgText}</div>`;
+  bar.innerHTML = html;
+}
+
+(function initProBar() {
+  const bar = $("pro-bar");
+  if (!bar) return;
+  bar.addEventListener("click", ev => {
+    const b = ev.target.closest("[data-pro]");
+    if (!b || !IS_PRO) return;
+    const live = getActiveLive();
+    const stage = getEffectiveStageState(currentDay, live);
+    const shown = browseOrder !== null
+      ? ENTRIES.find(e => e.date === currentDay && e.order === browseOrder)
+      : stage.entry;
+    const act = b.dataset.pro;
+    if (act === "clear") {
+      pushLiveFromApp({ active: false, order: 0, driftMin: 0 }, "⏹ Cleared — back to printed schedule.");
+    } else if (act === "onmat" && shown) {
+      proSetUp(shown, 0);
+    } else if (act === "up" && shown) {
+      let m = b.dataset.m;
+      if (m === "custom") {
+        const v = prompt(`Minutes until ${shown.team || shown.program} goes up (0 = now):`, "10");
+        if (v === null || v.trim() === "" || Number.isNaN(Number(v))) return;
+        m = v;
+      }
+      proSetUp(shown, Math.max(0, Math.min(180, Math.round(Number(m)))));
+    }
+  });
+})();
 
 // Swipe (touch + mouse drag): left = next team, right = back toward live
 (function initStageSwipe() {

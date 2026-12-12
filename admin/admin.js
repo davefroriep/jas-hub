@@ -73,7 +73,7 @@ function getEstOrder() {
 function getFocusOrder() {
   const active = isLiveActiveForDay(liveState, selectedDay);
   const pinned = active ? Number(liveState.order || 0) : 0;
-  return pinned || getEstOrder();
+  return getEstOrder() || pinned;
 }
 
 function stepPin(dir) {
@@ -280,6 +280,7 @@ function renderRoutinePicker() {
 
 function renderAll() {
   renderHero();
+  renderStageCard();
   renderJasPreview();
   renderRoutinePicker();
 }
@@ -359,6 +360,153 @@ function pinRoutineOnMat(orderNum) {
   );
 }
 
+
+// ── Swipeable On Mat card (same look as parent page) with fast dial-in buttons ──
+let adBrowse = null; // order being previewed; null = current estimated on-mat team
+
+function adRows() {
+  return ENTRIES.filter(e => e.date === selectedDay && !e.is_break).sort((a, b) => a.order - b.order);
+}
+
+function adNowMins() {
+  const n = new Date();
+  return n.getHours() * 60 + n.getMinutes();
+}
+
+function adSetUp(entry, minsUp) {
+  if (getTodayIso() !== selectedDay) { setMsg("Controls only work on the competition day.", true); return; }
+  const sched = parseMinutes(entry.compete);
+  if (sched === null) return;
+  const drift = adNowMins() + minsUp - sched;
+  const who = entry.team || entry.program;
+  adBrowse = null;
+  centerPending = true;
+  pushLivePayload(
+    { active: true, order: minsUp === 0 ? entry.order : 0, date: selectedDay, driftMin: drift },
+    minsUp === 0
+      ? `📍 ${who} on mat • ${drift >= 0 ? "+" : ""}${drift}m`
+      : `⏱ ${who} up in ${minsUp}m • offset ${drift >= 0 ? "+" : ""}${drift}m`
+  );
+}
+
+function renderStageCard() {
+  const rows = adRows();
+  const active = isLiveActiveForDay(liveState, selectedDay);
+  const d = active ? Number(liveState.driftMin || 0) : 0;
+  const curOrder = getEstOrder();
+  const cands = curOrder ? rows.filter(e => e.order > curOrder) : [];
+  if (adBrowse !== null && !cands.some(e => e.order === adBrowse)) adBrowse = null;
+  const browsing = adBrowse !== null;
+  const shown = browsing ? rows.find(e => e.order === adBrowse) : (curOrder ? rows.find(e => e.order === curOrder) : null);
+  const offsetN = browsing ? cands.filter(e => e.order <= adBrowse).length : 0;
+  const strip = $("ad-strip");
+  strip.classList.remove("is-live", "is-jas-stage", "is-preview");
+
+  $("ad-drift").textContent = d > 0 ? `+${d}m behind` : (d < 0 ? `${d}m ahead` : "On time (±0m)");
+  $("ad-drift").className = "drift-pill" + (d > 2 ? " late" : (d < -2 ? " early" : ""));
+  $("ad-prev").disabled = !browsing;
+  $("ad-next").disabled = !cands.some(e => e.order > (browsing ? adBrowse : curOrder));
+  $("ad-golive").style.display = browsing ? "inline-flex" : "none";
+
+  const badge = $("ad-badge");
+  badge.className = "stage-badge";
+  const tag = $("ad-tag");
+  tag.className = "stage-tag";
+  tag.textContent = "";
+  let actions = "";
+  if (!shown) {
+    $("ad-main").className = "live-stage-main msg";
+    $("ad-main").textContent = getTodayIso() === selectedDay ? "Hall C not started" : "Competition day only";
+    $("ad-sub").textContent = "";
+    $("ad-order").textContent = "";
+    badge.textContent = "HALL C"; badge.classList.add("live");
+  } else {
+    $("ad-main").className = "live-stage-main";
+    $("ad-main").textContent = shown.team || shown.program;
+    const est = d !== 0 ? getAdjustedTime(shown.compete, d) : null;
+    $("ad-sub").textContent = `${shown.team ? shown.program + " • " : ""}${shown.division} • Panel ${shown.panel || "—"} • Sched ${shown.compete}${est ? ` (Est ${est})` : ""}`;
+    $("ad-order").textContent = `#${shown.order}`;
+    strip.classList.add(shown.is_jas ? "is-jas-stage" : (browsing ? "is-preview" : "is-live"));
+    if (browsing) strip.classList.add("is-preview");
+    if (browsing) { badge.textContent = `+${offsetN}`; badge.classList.add("preview"); }
+    else { badge.textContent = "ON STAGE (EST)"; badge.classList.add("live"); }
+    if (shown.is_jas) { tag.textContent = "★ JERSEY ALL STARS"; tag.classList.add("jas"); }
+    else {
+      const rv = ENTRIES.filter(e => e.date === selectedDay && e.is_jas && e.division === shown.division);
+      if (rv.length) { tag.textContent = `🏆 COMPETES vs ${rv.map(j => j.team).join(" & ")}`; tag.classList.add("rival"); }
+      else { tag.textContent = "Not in a Jersey division"; tag.classList.add("none"); }
+    }
+    const name = shown.team || shown.program;
+    if (!browsing) {
+      actions += `<button class="pro-btn primary" data-ad="onmat">📍 On Mat: ${name}</button>`;
+    } else {
+      actions += `<div class="pro-lbl">⏱ ${name} goes up in…</div><div class="pro-chips">
+        <button class="pro-chip" data-ad="up" data-m="0">Now</button>
+        <button class="pro-chip" data-ad="up" data-m="5">5m</button>
+        <button class="pro-chip" data-ad="up" data-m="10">10m</button>
+        <button class="pro-chip" data-ad="up" data-m="15">15m</button>
+        <button class="pro-chip" data-ad="up" data-m="20">20m</button>
+        <button class="pro-chip" data-ad="up" data-m="custom">✎</button></div>`;
+    }
+  }
+  actions += `<button class="pro-btn clear" data-ad="clear">⏹ Clear offset (back to schedule)</button>`;
+  $("ad-actions").innerHTML = actions;
+}
+
+function adStep(dir) {
+  const curOrder = getEstOrder();
+  const cands = curOrder ? adRows().filter(e => e.order > curOrder) : [];
+  const cur = adBrowse === null ? curOrder : adBrowse;
+  if (dir > 0) {
+    const n = cands.find(e => e.order > cur);
+    if (!n) return;
+    adBrowse = n.order;
+  } else {
+    if (adBrowse === null) return;
+    const p = [...cands].reverse().find(e => e.order < adBrowse);
+    adBrowse = p ? p.order : null;
+  }
+  renderStageCard();
+}
+
+(function initStageCard() {
+  const body = $("ad-body");
+  let sx = 0, sy = 0, tracking = false;
+  body.addEventListener("pointerdown", ev => { tracking = true; sx = ev.clientX; sy = ev.clientY; });
+  body.addEventListener("pointerup", ev => {
+    if (!tracking) return;
+    tracking = false;
+    const dx = ev.clientX - sx, dy = ev.clientY - sy;
+    if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy) * 1.5) adStep(dx < 0 ? 1 : -1);
+  });
+  body.addEventListener("pointercancel", () => { tracking = false; });
+  $("ad-next").addEventListener("click", () => adStep(1));
+  $("ad-prev").addEventListener("click", () => adStep(-1));
+  $("ad-golive").addEventListener("click", () => { adBrowse = null; renderStageCard(); });
+  $("ad-actions").addEventListener("click", ev => {
+    const b = ev.target.closest("[data-ad]");
+    if (!b) return;
+    const rows = adRows();
+    const curOrder = getEstOrder();
+    const entry = rows.find(e => e.order === (adBrowse !== null ? adBrowse : curOrder));
+    const act = b.dataset.ad;
+    if (act === "clear") {
+      adBrowse = null;
+      pushLivePayload({ active: false, order: 0, date: selectedDay, driftMin: 0 }, "⏹ Cleared — production shows printed schedule.");
+    } else if (act === "onmat" && entry) {
+      adSetUp(entry, 0);
+    } else if (act === "up" && entry) {
+      let m = b.dataset.m;
+      if (m === "custom") {
+        const v = prompt(`Minutes until ${entry.team || entry.program} goes up (0 = now):`, "10");
+        if (v === null || v.trim() === "" || Number.isNaN(Number(v))) return;
+        m = v;
+      }
+      adSetUp(entry, Math.max(0, Math.min(180, Math.round(Number(m)))));
+    }
+  });
+})();
+
 async function init() {
   const resp = await fetch("../data/app_data.json");
   APP_DATA = await resp.json();
@@ -372,6 +520,7 @@ async function init() {
 document.querySelectorAll(".day-tab").forEach(btn => {
   btn.addEventListener("click", () => {
     selectedDay = btn.dataset.date;
+    adBrowse = null;
     centerPending = true;
     syncDayTabs();
     renderAll();
@@ -439,6 +588,6 @@ $("btn-pin-est").addEventListener("click", () => {
 $("btn-jump-est").addEventListener("click", () => { $("admin-search").value = ""; centerPending = true; renderRoutinePicker(); });
 
 // Keep the "~ NOW" marker current without moving the user's scroll
-setInterval(() => { if (APP_DATA) { const keep = $("admin-routine-list").scrollTop; renderRoutinePicker(); $("admin-routine-list").scrollTop = keep; } }, 60000);
+setInterval(() => { if (APP_DATA) { renderStageCard(); const keep = $("admin-routine-list").scrollTop; renderRoutinePicker(); $("admin-routine-list").scrollTop = keep; } }, 60000);
 
 init();
