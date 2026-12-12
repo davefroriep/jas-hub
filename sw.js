@@ -1,4 +1,4 @@
-const CACHE_NAME = 'jas-hub-v1.34';
+const CACHE_NAME = 'jas-hub-v1.35';
 const CORE_ASSETS = [
   './',
   './index.html',
