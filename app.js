@@ -525,7 +525,51 @@ let proMsgErr = false;
 function renderLiveStrip(animDir = 0) {
   renderLiveStripCore(animDir);
   renderProBar();
+  updateStageTimer();
 }
+
+// ── Pro: "on mat for M:SS" (OCR-observed start when we have it, else schedule + offset estimate) ──
+function fmtClock(ms) {
+  const t = Math.max(0, Math.round(ms / 1000));
+  return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
+}
+
+function estStartMs(entry) {
+  const sched = parseMinutes(entry.compete);
+  if (sched === null || getTodayIso() !== entry.date) return null;
+  const live = getActiveLive();
+  const d = live ? Number(live.driftMin || 0) : 0;
+  const mid = new Date(); mid.setHours(0, 0, 0, 0);
+  return mid.getTime() + (sched + d) * 60000;
+}
+
+function updateStageTimer() {
+  const el = $("stage-timer");
+  if (!el) return;
+  if (!IS_PRO || getTodayIso() !== currentDay) { el.style.display = "none"; return; }
+  const live = getActiveLive();
+  const stage = getEffectiveStageState(currentDay, live);
+  const browsing = browseOrder !== null;
+  const shown = browsing ? ENTRIES.find(e => e.date === currentDay && e.order === browseOrder) : stage.entry;
+  if (!shown) { el.style.display = "none"; return; }
+  const off = browsing ? browseOffsetOf(stage, browseOrder) : 0;
+  const o = ocrState && ocrState.ocr;
+  let startMs = null, src = "est";
+  if (!browsing && o && o.date === currentDay && o.order === shown.order && o.startedAt) { startMs = Number(o.startedAt); src = "OCR"; }
+  if (startMs === null) startMs = estStartMs(shown);
+  if (startMs === null || off < 0) { el.style.display = "none"; return; }
+  const diff = Date.now() - startMs;
+  el.style.display = "inline-block";
+  el.className = "stage-timer";
+  if (diff < 0) {
+    el.classList.add("soon");
+    el.innerHTML = `up in ${fmtClock(-diff)}<small>${src}</small>`;
+  } else {
+    if (!shown.is_break && diff > 210000) el.classList.add("long");
+    el.innerHTML = `${shown.is_break ? "break" : "on mat"} ${fmtClock(diff)}<small>${src}</small>`;
+  }
+}
+setInterval(() => { if (IS_PRO && APP_DATA) updateStageTimer(); }, 1000);
 
 async function pushLiveFromApp(payload, okMsg) {
   const clean = {

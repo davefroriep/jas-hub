@@ -1156,3 +1156,9 @@ footer.rev-footer {
 .ocr-ctl .pro-chip.on { background: rgba(34,197,94,0.25); border-color: #22c55e; color: #86efac; }
 
 .pro-btn.truth { margin-top: 8px; padding: 11px 8px; font-size: 0.8rem; background: rgba(99,102,241,0.22); border-color: #6366f1; color: #c7d2fe; }
+
+.stage-timer { margin-left: auto; font-size: 0.95rem; font-weight: 900; font-variant-numeric: tabular-nums; color: #86efac; background: rgba(34,197,94,0.16); border-radius: 8px; padding: 2px 8px; }
+.stage-timer.soon { color: #c7d2fe; background: rgba(99,102,241,0.22); }
+.stage-timer.long { color: #fcd34d; background: rgba(245,158,11,0.2); }
+.stage-timer small { font-size: 0.62rem; font-weight: 700; opacity: 0.8; margin-left: 4px; }
+.stage-kicker-row .go-live-pill { margin-left: 8px; }
