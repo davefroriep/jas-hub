@@ -740,10 +740,10 @@ function renderSeasonModal() {
 
 function renderAll() {
   updateConnectionChip();
+  renderLiveStrip();
   if (currentViewMode === "full") {
     renderFullHallSection();
   } else {
-    renderLiveStrip();
     renderTier1MyTeams();
     renderTier2JasFeed();
     renderRivalsSection();
