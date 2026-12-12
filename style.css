@@ -127,8 +127,8 @@ button {
 .top-mode-bar {
   margin-top: 10px;
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
+  grid-template-columns: minmax(0, 1.15fr) auto minmax(0, 1.25fr);
+  gap: 5px;
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: 11px;
@@ -136,15 +136,16 @@ button {
 }
 
 .mode-btn {
-  padding: 9px 10px;
+  padding: 8px 6px;
   border-radius: 8px;
-  font-size: 0.82rem;
+  font-size: 0.72rem;
   font-weight: 800;
+  white-space: nowrap;
   color: var(--text-muted);
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: 4px;
   transition: all 0.15s ease;
 }
 
