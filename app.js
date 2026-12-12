@@ -578,6 +578,41 @@ function proSetUp(entry, minsUp) {
   );
 }
 
+function renderOcrClock(o) {
+  const ctl = o.ctl || { push: false, delaySec: 30 };
+  const p = o.push;
+  let last = "no clock push yet — waits for the next team change";
+  if (p) {
+    const t = new Date(p.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" });
+    last = p.status === "pushed" ? `last push #${p.order} → ${p.drift >= 0 ? "+" : ""}${p.drift}m at ${t}`
+      : p.status === "held" ? `HELD #${p.order}: ${p.cur >= 0 ? "+" : ""}${p.cur}m → ${p.drift >= 0 ? "+" : ""}${p.drift}m is a big jump, needs a 2nd match`
+      : p.status === "off" ? `push OFF (would be ${p.drift >= 0 ? "+" : ""}${p.drift}m)` : `push ${p.status}`;
+  }
+  return `<div class="ocr-clock">
+    <div class="ocr-sub">⏱ ${last}</div>
+    ${p && p.math ? `<div class="ocr-math">${p.math}</div>` : ""}
+    <div class="ocr-ctl">
+      <button class="pro-chip ${ctl.push ? "on" : ""}" data-pro="ocrpush">${ctl.push ? "OCR drives clock: ON" : "OCR drives clock: OFF"}</button>
+      <button class="pro-chip" data-pro="ocrdelay">Delay ${ctl.delaySec}s ✎</button>
+    </div>
+  </div>`;
+}
+
+async function writeOcrCtl(patch) {
+  const cur = (ocrState && ocrState.ocr && ocrState.ocr.ctl) || { push: true, delaySec: 30 };
+  const next = { ...cur, ...patch };
+  try {
+    await fetch(`${RTDB_BASE}/jas2027_live/${APP_DATA.active_event_id}/hall_c_ocr_ctl.json`, {
+      method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ date: currentDay, driftMin: 0, updatedAt: Date.now(), push: Boolean(next.push), delaySec: Number(next.delaySec) })
+    });
+    if (ocrState && ocrState.ocr) ocrState.ocr.ctl = next;
+    proMsgText = `OCR clock push ${next.push ? "ON" : "OFF"} • delay ${next.delaySec}s (watcher applies within ~10s)`;
+    proMsgErr = false;
+  } catch (e) { proMsgText = `Save failed: ${e.message}`; proMsgErr = true; }
+  renderProBar();
+}
+
 function renderOcrCompare(stage) {
   const o = ocrState && ocrState.ocr;
   if (!o || o.date !== currentDay) {
@@ -599,6 +634,7 @@ function renderOcrCompare(stage) {
     <div class="ocr-top">👁 OCR sees <strong>#${o.order} ${o.team || o.program}</strong> <span class="ocr-age">${age}</span></div>
     <div class="ocr-sub">${cmp} • implied offset ${d >= 0 ? "+" : ""}${d}m • match ${o.score}%</div>
     ${o.reject ? `<div class="ocr-sub" style="color:#fcd34d;">⚠ ignored ${o.reject.team}: ${o.reject.reason}</div>` : ""}
+    ${renderOcrClock(o)}
   </div>`;
 }
 
@@ -648,6 +684,15 @@ function renderProBar() {
       ? ENTRIES.find(e => e.date === currentDay && e.order === browseOrder)
       : stage.entry;
     const act = b.dataset.pro;
+    if (act === "ocrpush" || act === "ocrdelay") {
+      const cur = (ocrState && ocrState.ocr && ocrState.ocr.ctl) || { push: true, delaySec: 30 };
+      if (act === "ocrpush") writeOcrCtl({ push: !cur.push });
+      else {
+        const v = prompt("Stream delay behind real life (seconds):", String(cur.delaySec));
+        if (v !== null && v.trim() !== "" && !Number.isNaN(Number(v))) writeOcrCtl({ delaySec: Math.max(0, Math.min(120, Number(v))) });
+      }
+      return;
+    }
     if (act === "clear") {
       pushLiveFromApp({ active: false, order: 0, driftMin: 0 }, "⏹ Cleared — back to printed schedule.");
     } else if (act === "onmat" && shown) {
