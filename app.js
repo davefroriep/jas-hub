@@ -158,8 +158,8 @@ async function loadData() {
   if ($("sat-tab-cnt")) $("sat-tab-cnt").textContent = `(${satCount})`;
   if ($("sun-tab-cnt")) $("sun-tab-cnt").textContent = `(${sunCount})`;
   if ($("ev-name")) $("ev-name").textContent = EVENT.event_name;
-  if ($("ev-basis") && EVENT.version) {
-    $("ev-basis").textContent = `📄 ${EVENT.version}`;
+  if ($("doc-version") && EVENT.version) {
+    $("doc-version").textContent = `📄 ${EVENT.version}`;
   }
 
   // Show team picker automatically on very first visit so parents see customization

@@ -10,7 +10,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <link rel="stylesheet" href="./style.css?v=1.15" />
+  <link rel="stylesheet" href="./style.css?v=1.16" />
 </head>
 <body>
   <div id="app">
@@ -41,14 +41,13 @@
           <div id="ev-name" class="event-name">Encore Philly Showdown (DI/DII)</div>
           <div id="ev-venue" class="event-venue">PA Convention Center — Hall C • Dec 12–13, 2026</div>
         </div>
-        <button id="conn-chip" class="status-chip" type="button" title="Tap to refresh live Hall C status">
-          <span class="dot"></span>
-          <span id="conn-text">Offline Ready</span>
-        </button>
-      </div>
-      <div class="basis-row">
-        <span id="ev-basis">📄 FINAL Schedule (12/10) • JAS Arrival &amp; Awards Loaded</span>
-        <button id="btn-share-update" class="link-btn" type="button">Schedule Info</button>
+        <div class="banner-right">
+          <button id="conn-chip" class="status-chip" type="button" title="Tap to refresh live Hall C status">
+            <span class="dot"></span>
+            <span id="conn-text">Offline Ready</span>
+          </button>
+          <button id="btn-share-update" class="link-btn info-link" type="button">ⓘ Info</button>
+        </div>
       </div>
     </section>
 
@@ -183,7 +182,7 @@
 
     <footer class="rev-footer">
       <div>Jersey All Stars (Toms River, NJ) — Strictly Unaffiliated With Other Programs</div>
-      <div style="margin-top:4px; font-weight:700; color:var(--text-muted);">Rev v1.15 — 2026-12-12 08:45 <a href="./admin/" aria-label="Admin Controls" style="color:inherit; text-decoration:none; opacity:0.35; margin-left:4px; font-size:0.78rem; vertical-align:middle;">⚙</a></div>
+      <div style="margin-top:4px; font-weight:700; color:var(--text-muted);">Rev v1.16 — 2026-12-12 09:00 <a href="./admin/" aria-label="Admin Controls" style="color:inherit; text-decoration:none; opacity:0.35; margin-left:4px; font-size:0.78rem; vertical-align:middle;">⚙</a></div>
     </footer>
   </div>
 
@@ -201,20 +200,28 @@
     </div>
   </div>
 
-  <!-- Share Newer PDF / Coach Info Modal -->
+  <!-- Schedule Info & Documents Modal -->
   <div id="update-modal" class="modal-backdrop" style="display:none;">
     <div class="modal-sheet">
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-        <div style="font-size:0.95rem; font-weight:900;">📄 Schedule Version Check</div>
+        <div style="font-size:0.95rem; font-weight:900;">ⓘ Schedule Info &amp; Documents</div>
         <button id="btn-close-update" class="action-btn" type="button">Close</button>
       </div>
-      <p style="font-size:0.78rem; color:var(--text-muted); line-height:1.5;">
-        This hub is loaded with <strong>Encore Philly Showdown FINAL (as of 12/10/2026) + JAS Coach Arrival &amp; Awards</strong>.
-        Any live <strong>+/- minute hall delays</strong> on competition day sync automatically to your phone and shift Warm-Up, Full Floor, and Mat times in real time.
+      <p id="doc-version" style="font-size:0.78rem; color:var(--text-muted); line-height:1.5; margin-bottom:6px;">
+        📄 FINAL Schedule (12/10) • JAS Arrival &amp; Awards Loaded
       </p>
+      <p style="font-size:0.78rem; color:var(--text-muted); line-height:1.5;">
+        Live <strong>+/- minute hall delays</strong> sync automatically and shift Warm-Up, Full Floor, and Mat times in real time.
+      </p>
+      <div class="doc-links">
+        <a class="doc-link" href="./downloads/Encore_Philly_Performance_Order_LATEST.pdf" target="_blank" rel="noopener">📄 <span>Performance Order (PDF)<small>Varsity FINAL • as of 12/10</small></span></a>
+        <a class="doc-link" href="./downloads/Encore_Philly_Awards_Schedule_LATEST.pdf" target="_blank" rel="noopener">🏆 <span>Awards Schedule (PDF)<small>Varsity • as of 12/10</small></span></a>
+        <a class="doc-link" href="./coach-sheet.html" target="_blank" rel="noopener">📋 <span>JAS Coach Sheet<small>Arrival, warm-up, mat &amp; awards per team</small></span></a>
+        <a class="doc-link" href="./downloads/JAS_Encore_Philly_2026_FINAL_Backup.xlsx" download>📊 <span>Offline Excel (.xlsx)<small>Full schedule backup</small></span></a>
+      </div>
     </div>
   </div>
 
-  <script type="module" src="./app.js?v=1.15"></script>
+  <script type="module" src="./app.js?v=1.16"></script>
 </body>
 </html>

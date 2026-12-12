@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JAS Coach Sheet</title>
+<style>
+body{font-family:system-ui,sans-serif;background:#0b1220;color:#e2e8f0;margin:0;padding:14px}
+h1{font-size:1.15rem;margin:0 0 2px}h2{font-size:.95rem;margin:18px 0 6px;color:#5eead4}
+.sub{font-size:.75rem;color:#94a3b8;margin-bottom:6px}
+table{width:100%;border-collapse:collapse;font-size:.78rem}
+th,td{padding:6px 5px;border-bottom:1px solid #243049;text-align:left;vertical-align:top}
+th{color:#94a3b8;font-size:.68rem;text-transform:uppercase}
+td.team{font-weight:800;color:#fff}.mat{color:#fcd34d;font-weight:800}
+a{color:#5eead4}@media print{body{background:#fff;color:#000}td.team,.mat{color:#000}h2{color:#000}}
+</style></head><body>
+<a href="./">&larr; Back to Hub</a>
+<h1 id="t">JAS Coach Sheet</h1><div class="sub" id="s">Loading…</div>
+<div id="out"></div>
+<script>
+fetch("./data/app_data.json",{cache:"no-store"}).then(r=>r.json()).then(d=>{
+  const ev=d.events[d.active_event_id];
+  document.getElementById("t").textContent="JAS Coach Sheet — "+ev.event_name;
+  document.getElementById("s").textContent=ev.venue+" • "+ev.version;
+  const days=[...new Set(ev.entries.filter(e=>e.is_jas).map(e=>e.date))].sort();
+  document.getElementById("out").innerHTML=days.map(day=>{
+    const rows=ev.entries.filter(e=>e.is_jas&&e.date===day).sort((a,b)=>a.order-b.order);
+    const nm=rows[0].day_name+" "+day;
+    return `<h2>${nm}</h2><table><tr><th>Team</th><th>Arrive</th><th>Warm-Up</th><th>Floor</th><th>Mat</th><th>Awards</th></tr>`+
+    rows.map(e=>`<tr><td class="team">${e.team}<div class="sub">#${e.order} • Pnl ${e.panel||"—"}<br>${e.division}</div></td>
+    <td>${e.coach_meet_time||"TBD"}</td><td>${e.warmup_checkin}</td><td>${e.full_floor}</td>
+    <td class="mat">${e.compete}</td><td>${e.awards_time||"TBD"}<div class="sub">${e.coach_checkin_notes||""}</div></td></tr>`).join("")+"</table>";
+  }).join("");
+}).catch(()=>{document.getElementById("s").textContent="Could not load schedule data."});
+</script></body></html>
