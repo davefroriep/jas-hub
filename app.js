@@ -23,6 +23,7 @@ const LS_TIER = "jas2027_focus_tier";
 const LS_VIEW_MODE = "jas2027_view_mode";
 const LS_SETUP_DONE = "jas2027_setup_seen";
 const LS_LAST_LIVE = "jas2027_last_live_cache";
+const LS_PRO = "jas2027_pro_mode";
 
 const TIER_DESCRIPTIONS = {
   1: "1 • My Kid's Team(s) Only",
@@ -515,8 +516,24 @@ function renderLiveStripCore(animDir = 0) {
 }
 
 
-// ── Power-user mode (?pro=1, unlinked): dial the hall on mat / offset from the parent page ──
-const IS_PRO = new URLSearchParams(location.search).has("pro");
+// ── Power-user mode (?pro=1 or bottom gear ⚙, persisted on device so installed PWA stays in Pro) ──
+let IS_PRO = (() => {
+  const params = new URLSearchParams(location.search);
+  if (params.has("pro")) {
+    const val = (params.get("pro") || "").toLowerCase();
+    const on = val !== "0" && val !== "false" && val !== "off";
+    try {
+      if (on) localStorage.setItem(LS_PRO, "1");
+      else localStorage.removeItem(LS_PRO);
+    } catch (_) {}
+    return on;
+  }
+  try {
+    return localStorage.getItem(LS_PRO) === "1";
+  } catch (_) {
+    return false;
+  }
+})();
 let proMsgText = "";
 let ocrState = null; // observe-only: never used to shift the clock
 
@@ -707,7 +724,17 @@ function buildParentSmsHref() {
   return isIos ? `sms:&body=${body}` : `sms:?body=${body}`;
 }
 
+function syncProGearUI() {
+  const gear = $("btn-pro-gear");
+  if (!gear) return;
+  gear.title = IS_PRO ? "Exit Pro Controls" : "Open Pro Controls";
+  gear.setAttribute("href", IS_PRO ? "./?pro=0" : "./?pro=1");
+  gear.style.opacity = IS_PRO ? "0.8" : "0.35";
+  gear.style.color = IS_PRO ? "#5eead4" : "inherit";
+}
+
 function renderProBar() {
+  syncProGearUI();
   const bar = $("pro-bar");
   if (!bar) return;
   if (!IS_PRO) { bar.style.display = "none"; return; }
@@ -1276,8 +1303,10 @@ async function fetchOcrState() {
   if (!IS_PRO || !APP_DATA) return;
   try {
     const r = await fetch(`${RTDB_BASE}/jas2027_live/${APP_DATA.active_event_id}/hall_c_ocr.json`, { cache: "no-store" });
+    if (!IS_PRO) return;
     ocrState = r.ok ? await r.json() : null;
   } catch (e) { /* keep last */ }
+  if (!IS_PRO) return;
   renderProBar();
 }
 
@@ -1321,6 +1350,31 @@ window.addEventListener("online", () => {
 });
 
 // ── UI Wire-Up ───────────────────────────────────────────────
+const proGear = $("btn-pro-gear");
+if (proGear) {
+  proGear.addEventListener("click", ev => {
+    ev.preventDefault();
+    IS_PRO = !IS_PRO;
+    try {
+      if (IS_PRO) localStorage.setItem(LS_PRO, "1");
+      else localStorage.removeItem(LS_PRO);
+    } catch (_) {}
+    if (IS_PRO) {
+      history.replaceState(null, "", "./?pro=1");
+      proMsgText = "";
+      proMsgErr = false;
+      renderLiveStrip();
+      fetchOcrState();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } else {
+      ocrState = null;
+      proMsgText = "";
+      proMsgErr = false;
+      history.replaceState(null, "", getStandardParentUrl());
+      renderLiveStrip();
+    }
+  });
+}
 $("conn-chip").addEventListener("click", () => fetchLivePulse(true));
 $("btn-mode-hub").addEventListener("click", () => setViewMode("hub"));
 $("btn-mode-full").addEventListener("click", () => setViewMode("full"));

@@ -1,9 +1,9 @@
-const CACHE_NAME = 'jas-hub-v1.36';
+const CACHE_NAME = 'jas-hub-v1.37';
 const CORE_ASSETS = [
   './',
   './index.html',
-  './style.css?v=1.36',
-  './app.js?v=1.36',
+  './style.css?v=1.37',
+  './app.js?v=1.37',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
@@ -35,7 +35,7 @@ self.addEventListener('fetch', event => {
   if (url.hostname.includes('firebaseio.com') || url.hostname.includes('googleapis.com') || url.hostname.includes('gstatic.com')) {
     return;
   }
-  if (url.pathname.includes('/admin/') || url.pathname.endsWith('scores_data.json')) {
+  if (url.pathname.endsWith('scores_data.json')) {
     event.respondWith(fetch(event.request));
     return;
   }
@@ -49,6 +49,6 @@ self.addEventListener('fetch', event => {
         }
         return resp;
       })
-      .catch(() => caches.match(event.request))
+      .catch(() => caches.match(event.request).then(r => r || (event.request.mode === 'navigate' ? caches.match('./index.html') : undefined)))
   );
 });
