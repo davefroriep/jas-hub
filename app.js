@@ -247,8 +247,21 @@ function getEffectiveStageState(dayStr, live) {
   const driftMin = live ? Number(live.driftMin || 0) : 0;
   const exactOrder = live && Number(live.order) > 0 ? Number(live.order) : 0;
   if (exactOrder > 0) {
-    const entry = ENTRIES.find(e => e.date === dayStr && e.order === exactOrder) || null;
-    return { order: exactOrder, entry, isExact: true, isBeforeStart: false, isAfterEnd: false, nextEntry: null, driftMin };
+    // A pin is a snapshot (order + drift measured at pin time). Keep it fresh by letting
+    // the clock carry it forward: clock-estimated routine, never behind the pinned one.
+    let order = exactOrder;
+    if (getTodayIso() === dayStr) {
+      const now = new Date();
+      const eff = now.getHours() * 60 + now.getMinutes() - driftMin;
+      const rows = ENTRIES.filter(e => e.date === dayStr && !e.is_break).sort((a, b) => a.order - b.order);
+      for (const e of rows) {
+        const m = parseMinutes(e.compete);
+        if (m !== null && m <= eff && e.order > order) order = e.order;
+      }
+    }
+    const entry = ENTRIES.find(e => e.date === dayStr && e.order === order) || null;
+    const nextEntry = ENTRIES.find(e => e.date === dayStr && !e.is_break && e.order > order) || null;
+    return { order, entry, isExact: order === exactOrder, isBeforeStart: false, isAfterEnd: false, nextEntry, driftMin };
   }
   if (getTodayIso() === dayStr) {
     const now = new Date();
