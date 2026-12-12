@@ -274,15 +274,63 @@ function getEffectiveStageState(dayStr, live) {
   return { order: 0, entry: null, isExact: false, isBeforeStart: false, isAfterEnd: false, nextEntry: null, driftMin };
 }
 
-function renderLiveStrip() {
+// ── Swipeable On-Stage Card: browse upcoming teams (+1, +2, +3…) ──
+let browseOrder = null; // absolute hall order being previewed; null = live "On Stage"
+
+function getBrowseCandidates(stage) {
+  return ENTRIES
+    .filter(e => e.date === currentDay && !e.is_break && e.order > stage.order)
+    .sort((a, b) => a.order - b.order);
+}
+
+function stepBrowse(dir) {
+  const live = getActiveLive();
+  const stage = getEffectiveStageState(currentDay, live);
+  const list = getBrowseCandidates(stage);
+  const cur = browseOrder === null ? stage.order : browseOrder;
+  if (dir > 0) {
+    const n = list.find(e => e.order > cur);
+    if (!n) return;
+    browseOrder = n.order;
+  } else {
+    if (browseOrder === null) return;
+    const prev = [...list].reverse().find(e => e.order < browseOrder);
+    browseOrder = prev ? prev.order : null;
+  }
+  renderLiveStrip(dir);
+}
+
+function goLiveStage() {
+  if (browseOrder === null) return;
+  browseOrder = null;
+  renderLiveStrip(-1);
+}
+
+function renderLiveStrip(animDir = 0) {
   const live = getActiveLive();
   const stage = getEffectiveStageState(currentDay, live);
   const strip = $("live-strip");
   const pill = $("drift-pill");
   const nextBar = $("next-jas-bar");
-  strip.classList.remove("is-live", "is-jas-stage");
+  const mainEl = $("live-stage-main");
+  const badge = $("stage-badge");
+  const goLive = $("btn-go-live");
+  strip.classList.remove("is-live", "is-jas-stage", "is-preview");
   pill.classList.remove("late", "early");
   nextBar.className = "next-jas-bar";
+  mainEl.classList.remove("msg");
+
+  // Drop a stale preview once the live stage has caught up to it
+  if (browseOrder !== null && browseOrder <= stage.order) browseOrder = null;
+  const candidates = getBrowseCandidates(stage);
+  if (browseOrder !== null && !candidates.some(e => e.order === browseOrder)) browseOrder = null;
+  const browsing = browseOrder !== null;
+  const offsetN = browsing ? candidates.filter(e => e.order <= browseOrder).length : 0;
+  const hasMore = candidates.some(e => e.order > (browsing ? browseOrder : stage.order));
+
+  $("btn-stage-next").disabled = !hasMore;
+  $("btn-stage-prev").disabled = !browsing;
+  goLive.style.display = browsing ? "inline-flex" : "none";
 
   const dayJas = ENTRIES.filter(e => e.date === currentDay && e.is_jas)
     .sort((a, b) => a.order - b.order);
@@ -302,59 +350,86 @@ function renderLiveStrip() {
       : `🟢 LIVE OFFSET + CLOCK (${ageTxt})`;
   }
 
-  if (stage.entry) {
-    const entry = stage.entry;
-    strip.classList.add(entry.is_jas ? "is-jas-stage" : "is-live");
-    const est = d !== 0 ? getAdjustedTime(entry.compete, { driftMin: d }) : null;
-    const timeNote = est ? `Sched ${entry.compete} (Est ${est})` : `Sched ${entry.compete}`;
-    if (entry.is_break) {
-      $("live-stage-main").textContent = `⏸️ #${entry.order} ${stage.isExact ? "On Mat" : "On Stage (Est)"}: ${entry.program}`;
-      $("live-stage-sub").textContent = `${timeNote}${stage.nextEntry ? ` • Next: #${stage.nextEntry.order} ${stage.nextEntry.program}` : ""}`;
+  const shown = browsing
+    ? ENTRIES.find(e => e.date === currentDay && e.order === browseOrder)
+    : stage.entry;
+
+  badge.className = "stage-badge";
+  if (shown) {
+    strip.classList.add(shown.is_jas ? "is-jas-stage" : (browsing ? "is-preview" : "is-live"));
+    if (browsing) strip.classList.add("is-preview");
+    const est = d !== 0 ? getAdjustedTime(shown.compete, { driftMin: d }) : null;
+    const timeNote = est ? `Sched ${shown.compete} (Est ${est})` : `Sched ${shown.compete}`;
+    if (browsing) {
+      badge.textContent = `+${offsetN}`;
+      badge.classList.add("preview");
     } else {
-      const who = entry.team ? `${entry.program} — ${entry.team}` : entry.program;
-      $("live-stage-main").textContent = `#${entry.order} ${stage.isExact ? "On Mat" : "On Stage (Est)"}: ${who}`;
-      $("live-stage-sub").textContent = `${entry.division} • Panel ${entry.panel || "—"} • ${timeNote}`;
+      badge.textContent = stage.isExact ? "ON STAGE" : "ON STAGE (EST)";
+      badge.classList.add("live");
     }
-  } else if (stage.isBeforeStart && stage.nextEntry) {
-    if (live) strip.classList.add("is-live");
-    const first = stage.nextEntry;
-    const est = d !== 0 ? getAdjustedTime(first.compete, { driftMin: d }) : null;
-    $("live-stage-main").textContent = `Hall C Opens Soon — #1 ${first.program}`;
-    $("live-stage-sub").textContent = `First routine at ${est ? `Est ${est} (Sched ${first.compete})` : first.compete} • ${first.division}`;
-  } else if (stage.isAfterEnd) {
-    $("live-stage-main").textContent = "Hall C Scheduled Routines Complete";
-    $("live-stage-sub").textContent = `All ${ENTRIES.filter(e => e.date === currentDay).length} routines for this day have finished.`;
-  } else if (live) {
-    strip.classList.add("is-live");
-    if (d > 0) {
-      $("live-stage-main").textContent = `Hall C Running +${d}m Behind Schedule`;
-    } else if (d < 0) {
-      $("live-stage-main").textContent = `Hall C Running ${Math.abs(d)}m Ahead of Schedule`;
+    $("stage-order").textContent = `#${shown.order}`;
+    if (shown.is_break) {
+      mainEl.textContent = shown.program;
+      $("live-stage-sub").textContent = timeNote;
     } else {
-      $("live-stage-main").textContent = "Hall C Confirmed On Schedule (±0m)";
+      mainEl.textContent = shown.team || shown.program;
+      const prog = shown.team ? `${shown.program} • ` : "";
+      $("live-stage-sub").textContent = `${prog}${shown.division} • Panel ${shown.panel || "—"} • ${timeNote}`;
     }
-    $("live-stage-sub").textContent = d !== 0
-      ? "All upcoming warm-up, full floor & mat times adjusted automatically."
-      : "All teams running on printed FINAL schedule times.";
   } else {
-    $("live-stage-main").textContent = "Running on printed FINAL schedule";
-    $("live-stage-sub").textContent = `All ${ENTRIES.length} routines & JAS coach times cached offline on your phone.`;
+    mainEl.classList.add("msg");
+    $("stage-order").textContent = "";
+    badge.textContent = "HALL C";
+    badge.classList.add("live");
+    if (stage.isBeforeStart && stage.nextEntry) {
+      if (live) strip.classList.add("is-live");
+      const first = stage.nextEntry;
+      const est = d !== 0 ? getAdjustedTime(first.compete, { driftMin: d }) : null;
+      mainEl.textContent = `Hall C Opens Soon — #1 ${first.team || first.program}`;
+      $("live-stage-sub").textContent = `First routine at ${est ? `Est ${est} (Sched ${first.compete})` : first.compete} • ${first.division}`;
+    } else if (stage.isAfterEnd) {
+      mainEl.textContent = "Hall C Scheduled Routines Complete";
+      $("live-stage-sub").textContent = `All ${ENTRIES.filter(e => e.date === currentDay).length} routines for this day have finished.`;
+    } else if (live) {
+      strip.classList.add("is-live");
+      mainEl.textContent = d > 0 ? `Hall C Running +${d}m Behind Schedule`
+        : d < 0 ? `Hall C Running ${Math.abs(d)}m Ahead of Schedule`
+        : "Hall C Confirmed On Schedule (±0m)";
+      $("live-stage-sub").textContent = d !== 0
+        ? "All upcoming warm-up, full floor & mat times adjusted automatically."
+        : "All teams running on printed FINAL schedule times.";
+    } else {
+      mainEl.textContent = "Running on printed FINAL schedule";
+      $("live-stage-sub").textContent = `All ${ENTRIES.length} routines & JAS coach times cached offline on your phone.`;
+    }
   }
 
-  if (stage.order > 0) {
-    const onMatJas = dayJas.find(j => j.order === stage.order);
-    const nextJas = dayJas.find(j => j.order > stage.order);
-    if (onMatJas) {
+  if (animDir !== 0) {
+    const body = $("stage-body");
+    body.classList.remove("slide-left", "slide-right");
+    void body.offsetWidth;
+    body.classList.add(animDir > 0 ? "slide-left" : "slide-right");
+  }
+
+  // ── Next JAS bar (counts down relative to the card being shown) ──
+  const refOrder = browsing ? browseOrder : stage.order;
+  if (refOrder > 0) {
+    const refJas = dayJas.find(j => j.order === refOrder);
+    const nextJas = dayJas.find(j => j.order > refOrder);
+    if (refJas) {
       nextBar.classList.add("urgent");
+      const lead = browsing
+        ? `⭐ <strong>${refJas.team}</strong> is +${offsetN}`
+        : `🔥 <strong>JAS ON MAT NOW: ${refJas.team}!</strong>`;
       if (nextJas) {
-        const tAway = countTeamsUntil(currentDay, stage.order, nextJas.order);
+        const tAway = countTeamsUntil(currentDay, refOrder, nextJas.order);
         const rem = getRemainingMinutesToEntry(nextJas, live);
-        nextBar.innerHTML = `<span>🔥 <strong>JAS ON MAT NOW: ${onMatJas.team}!</strong></span><span>Next JAS: <strong>${nextJas.team}</strong> in ${tAway} team${tAway === 1 ? "" : "s"}${rem !== null ? " (~" + formatDuration(rem) + ")" : ""}</span>`;
+        nextBar.innerHTML = `<span>${lead}</span><span>Next JAS: <strong>${nextJas.team}</strong> +${tAway}${rem !== null ? " (~" + formatDuration(rem) + ")" : ""}</span>`;
       } else {
-        nextBar.innerHTML = `<span>🔥 <strong>JAS ON MAT NOW: ${onMatJas.team}!</strong></span><span>Final JAS routine of the day!</span>`;
+        nextBar.innerHTML = `<span>${lead}</span><span>Final JAS routine of the day!</span>`;
       }
     } else if (nextJas) {
-      const tAway = countTeamsUntil(currentDay, stage.order, nextJas.order);
+      const tAway = countTeamsUntil(currentDay, refOrder, nextJas.order);
       const rem = getRemainingMinutesToEntry(nextJas, live);
       const est = getAdjustedTime(nextJas.compete, live) || nextJas.compete;
       if (tAway <= 5) nextBar.classList.add("urgent");
@@ -363,7 +438,7 @@ function renderLiveStrip() {
         : `🐾 Next JAS: <strong>${nextJas.team}</strong>`;
       const timePart = rem !== null ? ` (~${formatDuration(rem)})` : "";
       const clockPart = d ? `Est ${est}` : nextJas.compete;
-      nextBar.innerHTML = `<span>${leftHtml}</span><span>⏳ <strong>${tAway} team${tAway === 1 ? "" : "s"}</strong>${timePart} • ${clockPart}</span>`;
+      nextBar.innerHTML = `<span>${leftHtml}</span><span>⏳ <strong>+${tAway}</strong> team${tAway === 1 ? "" : "s"}${timePart} • ${clockPart}</span>`;
     } else {
       nextBar.innerHTML = "<span>✅ All Jersey All Stars routines complete for this day.</span>";
     }
@@ -386,11 +461,33 @@ function renderLiveStrip() {
     const first = dayJas[0];
     const est = getAdjustedTime(first.compete, live);
     const timeTxt = est ? `Est ${est} (sched ${first.compete})` : first.compete;
-    nextBar.innerHTML = `<span>🐾 First JAS Up: <strong>${first.team}</strong> at <strong>${timeTxt}</strong></span><span>Order #${first.order}</span>`;
+    const prior = countTeamsBefore(currentDay, first.order);
+    nextBar.innerHTML = `<span>🐾 First JAS Up: <strong>${first.team}</strong> at <strong>${timeTxt}</strong></span><span>Order #${first.order} (${prior === 0 ? "1st team on mat!" : prior + " teams prior"})</span>`;
   } else {
     nextBar.innerHTML = "";
   }
 }
+
+// Swipe (touch + mouse drag): left = next team, right = back toward live
+(function initStageSwipe() {
+  const el = $("stage-body");
+  if (!el) return;
+  let sx = 0, sy = 0, tracking = false;
+  el.addEventListener("pointerdown", ev => {
+    tracking = true; sx = ev.clientX; sy = ev.clientY;
+  });
+  const end = ev => {
+    if (!tracking) return;
+    tracking = false;
+    const dx = ev.clientX - sx, dy = ev.clientY - sy;
+    if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy) * 1.5) stepBrowse(dx < 0 ? 1 : -1);
+  };
+  el.addEventListener("pointerup", end);
+  el.addEventListener("pointercancel", () => { tracking = false; });
+  $("btn-stage-next").addEventListener("click", () => stepBrowse(1));
+  $("btn-stage-prev").addEventListener("click", () => stepBrowse(-1));
+  $("btn-go-live").addEventListener("click", goLiveStage);
+})();
 
 function renderTier1MyTeams() {
   const live = getActiveLive();
@@ -873,6 +970,7 @@ $("btn-clear-teams").addEventListener("click", () => {
 document.querySelectorAll(".day-tab").forEach(btn => {
   btn.addEventListener("click", () => {
     currentDay = btn.dataset.date;
+    browseOrder = null;
     syncDayTabsUI();
     renderAll();
   });
