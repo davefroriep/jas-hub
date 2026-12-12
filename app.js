@@ -598,6 +598,7 @@ function renderOcrCompare(stage) {
   return `<div class="ocr-box ${cls}">
     <div class="ocr-top">👁 OCR sees <strong>#${o.order} ${o.team || o.program}</strong> <span class="ocr-age">${age}</span></div>
     <div class="ocr-sub">${cmp} • implied offset ${d >= 0 ? "+" : ""}${d}m • match ${o.score}%</div>
+    ${o.reject ? `<div class="ocr-sub" style="color:#fcd34d;">⚠ ignored ${o.reject.team}: ${o.reject.reason}</div>` : ""}
   </div>`;
 }
 
