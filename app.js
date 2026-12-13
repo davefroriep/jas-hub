@@ -761,21 +761,21 @@ function syncProGearUI() {
   gear.style.color = IS_PRO ? "#5eead4" : "inherit";
 }
 
-function syncBrandLogoUI() {
-  const logo = $("brand-logo");
-  if (!logo) return;
-  logo.classList.toggle("pro-toggleable", HAS_PRO_ACCESS);
-  logo.classList.toggle("is-pro", IS_PRO);
+function syncBrandTitleUI() {
+  const title = $("brand-title");
+  if (!title) return;
+  title.classList.toggle("pro-toggleable", HAS_PRO_ACCESS);
+  title.classList.toggle("is-pro", IS_PRO);
   if (HAS_PRO_ACCESS) {
-    logo.setAttribute("role", "button");
-    logo.setAttribute("tabindex", "0");
-    logo.setAttribute("aria-pressed", String(IS_PRO));
-    logo.setAttribute("title", IS_PRO ? "Pro View ON — tap for Standard Parent View" : "Standard Parent View — tap for Pro View");
+    title.setAttribute("role", "button");
+    title.setAttribute("tabindex", "0");
+    title.setAttribute("aria-pressed", String(IS_PRO));
+    title.setAttribute("title", IS_PRO ? "Pro View ON — tap for Standard Parent View" : "Standard Parent View — tap for Pro View");
   } else {
-    logo.removeAttribute("role");
-    logo.removeAttribute("tabindex");
-    logo.removeAttribute("aria-pressed");
-    logo.removeAttribute("title");
+    title.removeAttribute("role");
+    title.removeAttribute("tabindex");
+    title.removeAttribute("aria-pressed");
+    title.removeAttribute("title");
   }
 }
 
@@ -809,7 +809,7 @@ function setProMode(on, { keepUnlocked = true, scrollTop = false } = {}) {
 
 function renderProBar() {
   syncProGearUI();
-  syncBrandLogoUI();
+  syncBrandTitleUI();
   const bar = $("pro-bar");
   if (!bar) return;
   if (!IS_PRO) { bar.style.display = "none"; return; }
@@ -1342,14 +1342,14 @@ window.addEventListener("online", () => {
 
 // ── UI Wire-Up ───────────────────────────────────────────────
 syncProGearUI();
-syncBrandLogoUI();
-const brandLogo = $("brand-logo");
-if (brandLogo) {
-  brandLogo.addEventListener("click", () => {
+syncBrandTitleUI();
+const brandTitle = $("brand-title");
+if (brandTitle) {
+  brandTitle.addEventListener("click", () => {
     if (!HAS_PRO_ACCESS) return;
     setProMode(!IS_PRO, { keepUnlocked: true });
   });
-  brandLogo.addEventListener("keydown", ev => {
+  brandTitle.addEventListener("keydown", ev => {
     if (!HAS_PRO_ACCESS) return;
     if (ev.key === "Enter" || ev.key === " ") {
       ev.preventDefault();

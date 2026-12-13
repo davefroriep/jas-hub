@@ -65,43 +65,31 @@ button {
   gap: 10px;
 }
 
-.brand-logo {
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-  background: linear-gradient(135deg, #0f766e, #4c1d95);
-  border: 1.5px solid var(--teal);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 900;
-  font-size: 0.95rem;
-  letter-spacing: -0.5px;
-  color: #fff;
-  box-shadow: 0 0 16px var(--teal-glow);
-  transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease;
+.brand-title {
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: -0.3px;
+  transition: opacity 0.12s ease, transform 0.1s ease;
 }
 
-.brand-logo.pro-toggleable {
+.brand-title.pro-toggleable {
   cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
 }
 
-.brand-logo.pro-toggleable:active {
-  transform: scale(0.93);
+.brand-title.pro-toggleable:active {
+  opacity: 0.78;
+  transform: scale(0.98);
 }
 
-.brand-logo.is-pro {
-  background: linear-gradient(135deg, #dc2626, #991b1b);
-  border-color: #f87171;
-  box-shadow: 0 0 18px rgba(239, 68, 68, 0.48);
+.brand-title .brand-jersey {
+  transition: color 0.15s ease, text-shadow 0.15s ease;
 }
 
-.brand-title {
-  font-size: 1.15rem;
-  font-weight: 800;
-  letter-spacing: -0.3px;
+.brand-title.is-pro .brand-jersey {
+  color: #ef4444;
+  text-shadow: 0 0 12px rgba(239, 68, 68, 0.45);
 }
 
 .brand-title .accent {
