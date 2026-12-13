@@ -749,6 +749,7 @@ function renderProBar() {
   let html = `<div class="pro-head">
     <span>⚡ PRO CONTROLS</span>
     <span class="pro-head-actions">
+      <a class="pro-share-btn" href="https://optiplex.tail985e99.ts.net/jas-clips/" target="_blank" rel="noopener" title="Watch &amp; download saved JAS clips (Tailscale)">🎬 Saved Streams</a>
       <a class="pro-share-btn" href="${buildParentSmsHref()}" data-pro="sms" title="Text standard parent link via Messages">💬 Text Link</a>
       <button class="pro-share-btn icon-only" type="button" data-pro="share" aria-label="Share or copy parent link" title="Share or copy parent link">↗</button>
     </span>
