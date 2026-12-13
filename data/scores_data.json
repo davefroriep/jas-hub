@@ -1,8 +1,10 @@
 {
   "event_title": "2026 Encore Philly Showdown",
   "results_url": "https://tv.varsity.com/events/16156285-2026-encore-philly-showdown/results",
-  "updated_display": "Sat Dec 12 \u00b7 10:14 PM",
-  "recent_keys": [],
+  "updated_display": "Sat Dec 12 \u00b7 10:18 PM",
+  "recent_keys": [
+    "White Walkers|L2 Junior - Flex|Prelims"
+  ],
   "divisions": [
     {
       "div": "L1 Tiny - Novice - Restrictions",
@@ -197,6 +199,50 @@
         }
       ],
       "pdf_file": "Sea Witches - L1 Junior Flex - Prelims.pdf"
+    },
+    {
+      "div": "L2 Junior - Flex",
+      "rnd": "Prelims",
+      "pdf_url": "https://vtv-integration-function-prod.azurewebsites.net/api/FileDownload?fileId=aHR0cHM6Ly92YXJzaXR5amVua2luc3N0b3JhZ2UuYmxvYi5jb3JlLndpbmRvd3MubmV0L3ZhcnNpdHl0dnByb2QvZGl2aXNpb24tYXZlcmFnZXMtcmVwb3J0cy83MTYzLzE0NDIxLURpdmlzaW9uLUF2ZXJhZ2VzLnBkZg%3D%3D",
+      "rows": [
+        {
+          "rank": "1",
+          "program": "Jersey All Stars",
+          "team": "White Walkers",
+          "rs": "48.7667",
+          "ded": "0",
+          "ps": "97.5333",
+          "es": "24.3833"
+        },
+        {
+          "rank": "2",
+          "program": "World Cup",
+          "team": "Cheetah Girls",
+          "rs": "48.1333",
+          "ded": "0",
+          "ps": "96.2667",
+          "es": "24.0667"
+        },
+        {
+          "rank": "3",
+          "program": "The Stingray Allstars",
+          "team": "Influencers",
+          "rs": "48.0333",
+          "ded": "0",
+          "ps": "96.0667",
+          "es": "24.0167"
+        },
+        {
+          "rank": "3",
+          "program": "World Cup",
+          "team": "Junior Jedis",
+          "rs": "48.0333",
+          "ded": "0",
+          "ps": "96.0667",
+          "es": "24.0167"
+        }
+      ],
+      "pdf_file": "White Walkers - L2 Junior Flex - Prelims.pdf"
     },
     {
       "div": "L3 Junior - Flex",
