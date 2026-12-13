@@ -183,6 +183,25 @@
     .pill-red { background: rgba(248, 113, 113, 0.18); color: var(--red); border: 1px solid rgba(248, 113, 113, 0.4); }
     .pill-gold { background: rgba(251, 191, 36, 0.18); color: var(--gold); border: 1px solid rgba(251, 191, 36, 0.45); }
     .pill-dim { background: rgba(148, 163, 184, 0.12); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.25); }
+    .pdf-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      background: rgba(45, 212, 191, 0.14);
+      border: 1px solid rgba(45, 212, 191, 0.38);
+      color: #5eead4;
+      text-decoration: none;
+      font-size: 10px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      white-space: nowrap;
+      line-height: 1.3;
+    }
+    .pdf-pill:hover, .pdf-pill:active {
+      background: rgba(45, 212, 191, 0.26);
+      color: #fff;
+    }
 
     .team-right {
       text-align: right;
@@ -348,7 +367,7 @@
 
   <div id="waiting-container"></div>
 
-  <div class="rev-footer">Rev v1.32 — 2026-12-12 16:20</div>
+  <div class="rev-footer">Rev v1.41 — 2026-12-12 22:15</div>
 
   <script>
     const ALL_JAS = [
@@ -405,6 +424,9 @@
             ? `<span class="pill pill-gold">1ST PLACE</span>`
             : `<span class="pill pill-dim">${gap.toFixed(2)} vs 1st</span>`;
           const newPill = isNew ? `<span class="pill pill-new">NEW</span>` : "";
+          const pdfLink = div.pdf_url
+            ? `<a class="pdf-pill" href="${esc(div.pdf_url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Open Varsity Score Breakdown PDF">📄 Score PDF ↗</a>`
+            : "";
 
           const tableRows = rows.map(row => {
             const isJas = (row.program || "").toLowerCase() === "jersey all stars";
@@ -425,10 +447,11 @@
 
           cards.push(`
             <div class="team-card ${isNew ? "is-new open" : ""}">
-              <button class="team-summary" type="button" onclick="this.parentElement.classList.toggle('open')">
+              <div class="team-summary" role="button" tabindex="0" onclick="this.parentElement.classList.toggle('open')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.parentElement.classList.toggle('open');}">
                 <div class="team-left">
                   <div class="team-name-row">
                     <span class="team-name">${esc(r.team)}</span>
+                    ${pdfLink}
                     ${newPill}
                   </div>
                   <div class="div-sub">${esc(div.div)}${div.rnd ? " · " + esc(div.rnd) : ""}</div>
@@ -442,7 +465,7 @@
                   <span class="rank-line ${rankInt === 1 ? "first" : ""}">#${esc(r.rank)} of ${total}</span>
                   <span class="chev">▾</span>
                 </div>
-              </button>
+              </div>
               <div class="team-detail">
                 <div class="stat-grid">
                   <div class="stat-box"><div class="stat-lbl">RAW</div><div class="stat-num">${fmtScore(r.rs)}</div></div>

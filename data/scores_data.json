@@ -1,16 +1,13 @@
 {
   "event_title": "2026 Encore Philly Showdown",
   "results_url": "https://tv.varsity.com/events/16156285-2026-encore-philly-showdown/results",
-  "updated_display": "Sat Dec 12 \u00b7 9:52 PM",
-  "recent_keys": [
-    "Sea Witches|L1 Junior - Flex|Prelims",
-    "Kryptonite|L4 Junior|Prelims",
-    "Wicked|L5 Senior|Prelims"
-  ],
+  "updated_display": "Sat Dec 12 \u00b7 10:10 PM",
+  "recent_keys": [],
   "divisions": [
     {
       "div": "L1 Tiny - Novice - Restrictions",
       "rnd": "Finals",
+      "pdf_url": "https://vtv-integration-function-prod.azurewebsites.net/api/FileDownload?fileId=aHR0cHM6Ly92YXJzaXR5amVua2luc3N0b3JhZ2UuYmxvYi5jb3JlLndpbmRvd3MubmV0L3ZhcnNpdHl0dnByb2QvZGl2aXNpb24tYXZlcmFnZXMtcmVwb3J0cy83MTYzLzE0NTAyLURpdmlzaW9uLUF2ZXJhZ2VzLnBkZg%3D%3D",
       "rows": [
         {
           "rank": "1",
@@ -71,6 +68,7 @@
     {
       "div": "L1.1 Mini - PREP",
       "rnd": "Finals",
+      "pdf_url": "https://vtv-integration-function-prod.azurewebsites.net/api/FileDownload?fileId=aHR0cHM6Ly92YXJzaXR5amVua2luc3N0b3JhZ2UuYmxvYi5jb3JlLndpbmRvd3MubmV0L3ZhcnNpdHl0dnByb2QvZGl2aXNpb24tYXZlcmFnZXMtcmVwb3J0cy83MTYzLzE0NDczLURpdmlzaW9uLUF2ZXJhZ2VzLnBkZg%3D%3D",
       "rows": [
         {
           "rank": "1",
@@ -140,6 +138,7 @@
     {
       "div": "L1 Youth",
       "rnd": "Prelims",
+      "pdf_url": "https://vtv-integration-function-prod.azurewebsites.net/api/FileDownload?fileId=aHR0cHM6Ly92YXJzaXR5amVua2luc3N0b3JhZ2UuYmxvYi5jb3JlLndpbmRvd3MubmV0L3ZhcnNpdHl0dnByb2QvZGl2aXNpb24tYXZlcmFnZXMtcmVwb3J0cy83MTYzLzE0MzgxLURpdmlzaW9uLUF2ZXJhZ2VzLnBkZg%3D%3D",
       "rows": [
         {
           "rank": "1",
@@ -155,6 +154,7 @@
     {
       "div": "L1 Junior - Flex",
       "rnd": "Prelims",
+      "pdf_url": "https://vtv-integration-function-prod.azurewebsites.net/api/FileDownload?fileId=aHR0cHM6Ly92YXJzaXR5amVua2luc3N0b3JhZ2UuYmxvYi5jb3JlLndpbmRvd3MubmV0L3ZhcnNpdHl0dnByb2QvZGl2aXNpb24tYXZlcmFnZXMtcmVwb3J0cy83MTYzLzE0NDE3LURpdmlzaW9uLUF2ZXJhZ2VzLnBkZg%3D%3D",
       "rows": [
         {
           "rank": "1",
@@ -197,6 +197,7 @@
     {
       "div": "L3 Junior - Flex",
       "rnd": "Prelims",
+      "pdf_url": "https://vtv-integration-function-prod.azurewebsites.net/api/FileDownload?fileId=aHR0cHM6Ly92YXJzaXR5amVua2luc3N0b3JhZ2UuYmxvYi5jb3JlLndpbmRvd3MubmV0L3ZhcnNpdHl0dnByb2QvZGl2aXNpb24tYXZlcmFnZXMtcmVwb3J0cy83MTYzLzE0NDIyLURpdmlzaW9uLUF2ZXJhZ2VzLnBkZg%3D%3D",
       "rows": [
         {
           "rank": "1",
@@ -239,6 +240,7 @@
     {
       "div": "L4 Junior",
       "rnd": "Prelims",
+      "pdf_url": "https://vtv-integration-function-prod.azurewebsites.net/api/FileDownload?fileId=aHR0cHM6Ly92YXJzaXR5amVua2luc3N0b3JhZ2UuYmxvYi5jb3JlLndpbmRvd3MubmV0L3ZhcnNpdHl0dnByb2QvZGl2aXNpb24tYXZlcmFnZXMtcmVwb3J0cy83MTYzLzE0MzkzLURpdmlzaW9uLUF2ZXJhZ2VzLnBkZg%3D%3D",
       "rows": [
         {
           "rank": "1",
@@ -254,6 +256,7 @@
     {
       "div": "L4 - U18",
       "rnd": "Prelims",
+      "pdf_url": "https://vtv-integration-function-prod.azurewebsites.net/api/FileDownload?fileId=aHR0cHM6Ly92YXJzaXR5amVua2luc3N0b3JhZ2UuYmxvYi5jb3JlLndpbmRvd3MubmV0L3ZhcnNpdHl0dnByb2QvZGl2aXNpb24tYXZlcmFnZXMtcmVwb3J0cy83MTYzLzE0NDQ3LURpdmlzaW9uLUF2ZXJhZ2VzLnBkZg%3D%3D",
       "rows": [
         {
           "rank": "1",
@@ -269,6 +272,7 @@
     {
       "div": "L5 Senior",
       "rnd": "Prelims",
+      "pdf_url": "https://vtv-integration-function-prod.azurewebsites.net/api/FileDownload?fileId=aHR0cHM6Ly92YXJzaXR5amVua2luc3N0b3JhZ2UuYmxvYi5jb3JlLndpbmRvd3MubmV0L3ZhcnNpdHl0dnByb2QvZGl2aXNpb24tYXZlcmFnZXMtcmVwb3J0cy83MTYzLzE0Mzk3LURpdmlzaW9uLUF2ZXJhZ2VzLnBkZg%3D%3D",
       "rows": [
         {
           "rank": "1",
