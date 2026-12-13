@@ -627,11 +627,31 @@ function proNowMins() {
   return n.getHours() * 60 + n.getMinutes() + (n.getSeconds() + n.getMilliseconds() / 1000 - 0.8) / 60;
 }
 
+// Write ground-truth "on stage right now" tap so watcher.py auto-calibrates stream delay
+function recordTruthTap(entry) {
+  if (!entry || entry.is_break || getTodayIso() !== currentDay) return;
+  fetch(`${RTDB_BASE}/jas2027_live/${APP_DATA.active_event_id}/hall_c_truth.json`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      date: currentDay,
+      driftMin: 0,
+      updatedAt: { ".sv": "timestamp" },
+      order: entry.order,
+      team: entry.team || entry.program
+    })
+  }).catch(() => {});
+}
+
 // minsUp = 0 -> on the mat right now; >0 -> goes up in N minutes (fixes the offset during breaks / lunch)
 function proSetUp(entry, minsUp, suffix = "") {
   if (getTodayIso() !== currentDay) { proMsgText = "Controls only work on the competition day."; proMsgErr = true; renderProBar(); return; }
   const sched = parseMinutes(entry.compete);
   if (sched === null) return;
+  if (minsUp === 0) {
+    recordTruthTap(entry);
+    if (!suffix) suffix = " • 🎯 delay sync";
+  }
   const drift = Math.round(proNowMins() + minsUp - sched);
   const who = entry.team || entry.program;
   pushLiveFromApp(
@@ -655,8 +675,7 @@ function renderOcrClock(o) {
   return `<div class="ocr-clock">
     <div class="ocr-sub">⏱ ${last}</div>
     ${p && p.math ? `<div class="ocr-math">${p.math}</div>` : ""}
-    ${o.calib ? `<div class="ocr-math">🎯 calibrated: banner lag ${o.calib.medianSec}s (n=${o.calib.n}, last ${o.calib.lastSec}s)</div>` : `<div class="ocr-math">🎯 not calibrated yet — using ${ctl.delaySec}s</div>`}
-    <button class="pro-btn truth" data-pro="truth">🎯 This card's team is on stage NOW (sets mat + syncs)</button>
+    ${o.calib ? `<div class="ocr-math">🎯 calibrated: banner lag ${o.calib.medianSec}s (n=${o.calib.n}, last ${o.calib.lastSec}s)</div>` : `<div class="ocr-math">🎯 auto-calibrates when you tap 📍 On Mat as a team starts (using ${ctl.delaySec}s)</div>`}
     <div class="ocr-ctl">
       <button class="pro-chip ${ctl.push ? "on" : ""}" data-pro="ocrpush">${ctl.push ? "OCR drives clock: ON" : "OCR drives clock: OFF"}</button>
       <button class="pro-chip" data-pro="ocrdelay">Delay ${ctl.delaySec}s ✎</button>
@@ -682,8 +701,7 @@ async function writeOcrCtl(patch) {
 function renderOcrCompare(stage) {
   const o = ocrState && ocrState.ocr;
   if (!o || o.date !== currentDay) {
-    return `<div class="ocr-box none">👁 OCR: ${o ? "other day" : "no detection yet"}
-      <button class="pro-btn truth" data-pro="truth">🎯 This card's team is on stage NOW (sets mat + syncs)</button></div>`;
+    return `<div class="ocr-box none">👁 OCR: ${o ? "other day" : "no detection yet"}</div>`;
   }
   const ageS = Math.max(0, Math.round((Date.now() - Number(o.seenAt || 0)) / 1000));
   const age = ageS < 90 ? `${ageS}s ago` : `${Math.round(ageS / 60)}m ago`;
@@ -824,19 +842,6 @@ function renderProBar() {
       } else {
         copyFallback();
       }
-      return;
-    }
-    if (act === "truth") {
-      // Use the card you are LOOKING at (swiped +1/-1 included), not just the app's estimate
-      const t = shown && !shown.is_break ? shown : null;
-      if (!t) { proMsgText = "Swipe to the team that is on stage first."; proMsgErr = true; renderProBar(); return; }
-      fetch(`${RTDB_BASE}/jas2027_live/${APP_DATA.active_event_id}/hall_c_truth.json`, {
-        method: "PUT", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ date: currentDay, driftMin: 0, updatedAt: { ".sv": "timestamp" }, order: t.order, team: t.team || t.program })
-      }).then(r => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        proSetUp(t, 0, " • 🎯 sync recorded");   // also promotes them to the mat
-      }).catch(e => { proMsgText = `Sync tap failed: ${e.message}`; proMsgErr = true; renderProBar(); });
       return;
     }
     if (act === "ocrpush" || act === "ocrdelay") {
