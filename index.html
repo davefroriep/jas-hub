@@ -10,10 +10,16 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <link rel="stylesheet" href="./style.css?v=1.42" />
+  <link rel="stylesheet" href="./style.css?v=1.43" />
 </head>
 <body>
   <div id="app">
+    <div id="pro-mode-bar" class="pro-mode-bar" style="display:none;">
+      <div id="pro-pill-switch" class="pro-pill-switch" role="group" aria-label="View Mode">
+        <button id="btn-view-parent" class="pro-pill-opt" type="button" data-pro-view="parent" aria-pressed="false">👤 Parent View</button>
+        <button id="btn-view-pro" class="pro-pill-opt" type="button" data-pro-view="pro" aria-pressed="true">⚡ Pro View</button>
+      </div>
+    </div>
     <header class="top-header">
       <div class="brand-wrap">
         <div class="brand-logo">J★</div>
@@ -186,7 +192,7 @@
 
     <footer class="rev-footer">
       <div>Jersey All Stars (Toms River, NJ) — Strictly Unaffiliated With Other Programs</div>
-      <div style="margin-top:4px; font-weight:700; color:var(--text-muted);">Rev v1.42 — 2026-12-12 22:18 <a id="btn-pro-gear" href="./?pro=1" aria-label="Pro Controls" title="Open Pro Controls" style="color:inherit; text-decoration:none; opacity:0.35; margin-left:4px; font-size:0.78rem; vertical-align:middle;">⚙</a></div>
+      <div style="margin-top:4px; font-weight:700; color:var(--text-muted);">Rev v1.43 — 2026-12-13 05:53 <a id="btn-pro-gear" href="./?pro=1" aria-label="Pro Controls" title="Open Pro Controls" style="color:inherit; text-decoration:none; opacity:0.35; margin-left:4px; font-size:0.78rem; vertical-align:middle;">⚙</a></div>
     </footer>
   </div>
 
@@ -227,6 +233,6 @@
     </div>
   </div>
 
-  <script type="module" src="./app.js?v=1.42"></script>
+  <script type="module" src="./app.js?v=1.43"></script>
 </body>
 </html>

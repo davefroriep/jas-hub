@@ -24,6 +24,7 @@ const LS_VIEW_MODE = "jas2027_view_mode";
 const LS_SETUP_DONE = "jas2027_setup_seen";
 const LS_LAST_LIVE = "jas2027_last_live_cache";
 const LS_PRO = "jas2027_pro_mode";
+const LS_PRO_UNLOCKED = "jas2027_pro_unlocked";
 
 const TIER_DESCRIPTIONS = {
   1: "1 • My Kid's Team(s) Only",
@@ -517,19 +518,32 @@ function renderLiveStripCore(animDir = 0) {
 
 
 // ── Power-user mode (?pro=1 or bottom gear ⚙, persisted on device so installed PWA stays in Pro) ──
+let HAS_PRO_ACCESS = false;
 let IS_PRO = (() => {
   const params = new URLSearchParams(location.search);
   if (params.has("pro")) {
     const val = (params.get("pro") || "").toLowerCase();
     const on = val !== "0" && val !== "false" && val !== "off";
+    HAS_PRO_ACCESS = on;
     try {
-      if (on) localStorage.setItem(LS_PRO, "1");
-      else localStorage.removeItem(LS_PRO);
+      if (on) {
+        localStorage.setItem(LS_PRO, "1");
+        localStorage.setItem(LS_PRO_UNLOCKED, "1");
+      } else {
+        localStorage.removeItem(LS_PRO);
+        localStorage.removeItem(LS_PRO_UNLOCKED);
+      }
     } catch (_) {}
     return on;
   }
   try {
-    return localStorage.getItem(LS_PRO) === "1";
+    if (localStorage.getItem(LS_PRO) === "1") {
+      HAS_PRO_ACCESS = true;
+      localStorage.setItem(LS_PRO_UNLOCKED, "1");
+      return true;
+    }
+    HAS_PRO_ACCESS = localStorage.getItem(LS_PRO_UNLOCKED) === "1";
+    return false;
   } catch (_) {
     return false;
   }
@@ -751,8 +765,55 @@ function syncProGearUI() {
   gear.style.color = IS_PRO ? "#5eead4" : "inherit";
 }
 
+function syncProPillUI() {
+  const bar = $("pro-mode-bar");
+  const sw = $("pro-pill-switch");
+  const btnParent = $("btn-view-parent");
+  const btnPro = $("btn-view-pro");
+  if (!bar) return;
+  bar.style.display = HAS_PRO_ACCESS ? "flex" : "none";
+  if (sw) sw.classList.toggle("is-parent", !IS_PRO);
+  if (btnParent) {
+    btnParent.classList.toggle("active", !IS_PRO);
+    btnParent.setAttribute("aria-pressed", String(!IS_PRO));
+  }
+  if (btnPro) {
+    btnPro.classList.toggle("active", IS_PRO);
+    btnPro.setAttribute("aria-pressed", String(IS_PRO));
+  }
+}
+
+function setProMode(on, { keepUnlocked = true, scrollTop = false } = {}) {
+  IS_PRO = Boolean(on);
+  if (IS_PRO) {
+    HAS_PRO_ACCESS = true;
+    try {
+      localStorage.setItem(LS_PRO, "1");
+      localStorage.setItem(LS_PRO_UNLOCKED, "1");
+    } catch (_) {}
+    proMsgText = "";
+    proMsgErr = false;
+    history.replaceState(null, "", "./?pro=1");
+    renderLiveStrip();
+    fetchOcrState();
+    if (scrollTop) window.scrollTo({ top: 0, behavior: "smooth" });
+  } else {
+    if (!keepUnlocked) {
+      HAS_PRO_ACCESS = false;
+      try { localStorage.removeItem(LS_PRO_UNLOCKED); } catch (_) {}
+    }
+    try { localStorage.removeItem(LS_PRO); } catch (_) {}
+    ocrState = null;
+    proMsgText = "";
+    proMsgErr = false;
+    history.replaceState(null, "", getStandardParentUrl());
+    renderLiveStrip();
+  }
+}
+
 function renderProBar() {
   syncProGearUI();
+  syncProPillUI();
   const bar = $("pro-bar");
   if (!bar) return;
   if (!IS_PRO) { bar.style.display = "none"; return; }
@@ -1356,29 +1417,25 @@ window.addEventListener("online", () => {
 });
 
 // ── UI Wire-Up ───────────────────────────────────────────────
+syncProGearUI();
+syncProPillUI();
+const btnViewParent = $("btn-view-parent");
+if (btnViewParent) {
+  btnViewParent.addEventListener("click", () => {
+    if (IS_PRO) setProMode(false, { keepUnlocked: true });
+  });
+}
+const btnViewPro = $("btn-view-pro");
+if (btnViewPro) {
+  btnViewPro.addEventListener("click", () => {
+    if (!IS_PRO) setProMode(true, { keepUnlocked: true });
+  });
+}
 const proGear = $("btn-pro-gear");
 if (proGear) {
   proGear.addEventListener("click", ev => {
     ev.preventDefault();
-    IS_PRO = !IS_PRO;
-    try {
-      if (IS_PRO) localStorage.setItem(LS_PRO, "1");
-      else localStorage.removeItem(LS_PRO);
-    } catch (_) {}
-    if (IS_PRO) {
-      history.replaceState(null, "", "./?pro=1");
-      proMsgText = "";
-      proMsgErr = false;
-      renderLiveStrip();
-      fetchOcrState();
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    } else {
-      ocrState = null;
-      proMsgText = "";
-      proMsgErr = false;
-      history.replaceState(null, "", getStandardParentUrl());
-      renderLiveStrip();
-    }
+    setProMode(!IS_PRO, { keepUnlocked: true, scrollTop: !IS_PRO });
   });
 }
 $("conn-chip").addEventListener("click", () => fetchLivePulse(true));
