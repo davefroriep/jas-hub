@@ -1289,62 +1289,6 @@ function renderAll() {
   }
 }
 
-// ── .ICS Native Phone Calendar Generator ─────────────────────
-function exportIcsCalendar() {
-  const myAllDays = ENTRIES.filter(e => e.is_jas && starredTeams.includes(e.team));
-  if (!myAllDays.length) return;
-
-  const toIcsLocal = (dateStr, timeStr, offsetMins = 0) => {
-    const mins = parseMinutes(timeStr);
-    if (mins === null) return null;
-    const [y, m, d] = dateStr.split("-").map(Number);
-    const dt = new Date(y, m - 1, d, Math.floor(mins / 60), mins % 60, 0);
-    dt.setMinutes(dt.getMinutes() + offsetMins);
-    const pad = n => String(n).padStart(2, "0");
-    return `${dt.getFullYear()}${pad(dt.getMonth() + 1)}${pad(dt.getDate())}T${pad(dt.getHours())}${pad(dt.getMinutes())}00`;
-  };
-
-  let lines = [
-    "BEGIN:VCALENDAR",
-    "VERSION:2.0",
-    "PRODID:-//Jersey All Stars Toms River//Day-Of Hub//EN",
-    "CALSCALE:GREGORIAN",
-    "METHOD:PUBLISH"
-  ];
-
-  myAllDays.forEach(e => {
-    const dtStart = toIcsLocal(e.date, e.warmup_checkin || e.compete, 0);
-    const dtEnd = toIcsLocal(e.date, e.compete, 15);
-    if (!dtStart || !dtEnd) return;
-    lines.push(
-      "BEGIN:VEVENT",
-      `UID:jas2027-${EVENT.event_id}-${e.date}-${e.order}@jerseyallstars`,
-      `DTSTART:${dtStart}`,
-      `DTEND:${dtEnd}`,
-      `SUMMARY:JAS ${e.team} (Mat ${e.compete} / WU ${e.warmup_checkin})`,
-      `LOCATION:${EVENT.venue} (${EVENT.city_state})`,
-      `DESCRIPTION:Jersey All Stars - ${e.team} (${e.division})\\nOrder #${e.order} | Panel ${e.panel}\\nArrival: ${e.coach_meet_time || "TBD"}\\nWarm-Up Check-In: ${e.warmup_checkin}\\nFull Floor: ${e.full_floor}\\nCompete: ${e.compete}\\nAwards: ${e.awards_time || "TBD"}`,
-      "BEGIN:VALARM",
-      "TRIGGER:-PT30M",
-      "ACTION:DISPLAY",
-      `DESCRIPTION:${e.team} Warm-Up Check-In in 30 mins (${e.warmup_checkin})`,
-      "END:VALARM",
-      "END:VEVENT"
-    );
-  });
-
-  lines.push("END:VCALENDAR");
-  const blob = new Blob([lines.join("\r\n")], { type: "text/calendar;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `JAS_${starredTeams.join("_").replace(/\s+/g, "")}_Encore2026_FINAL.ics`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  URL.revokeObjectURL(url);
-}
-
 // ── Firebase REST Polling (Zero WebSocket Cap) ───────────────
 async function fetchOcrState() {
   if (!IS_PRO || !APP_DATA) return;
@@ -1494,8 +1438,6 @@ $("btn-jump-live").addEventListener("click", () => {
   const row = document.getElementById(`routine-row-${liveOrder}`);
   if (row) row.scrollIntoView({ behavior: "smooth", block: "center" });
 });
-
-$("btn-ics").addEventListener("click", exportIcsCalendar);
 
 $("btn-season").addEventListener("click", () => { $("season-modal").style.display = "flex"; });
 $("btn-close-season").addEventListener("click", () => { $("season-modal").style.display = "none"; });

@@ -1,14 +1,13 @@
-const CACHE_NAME = 'jas-hub-v1.47';
+const CACHE_NAME = 'jas-hub-v1.48';
 const CORE_ASSETS = [
   './',
   './index.html',
-  './style.css?v=1.47',
-  './app.js?v=1.47',
+  './style.css?v=1.48',
+  './app.js?v=1.48',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
-  './data/app_data.json',
-  './downloads/JAS_Encore_Philly_2026_FINAL_Backup.xlsx'
+  './data/app_data.json'
 ];
 
 self.addEventListener('install', event => {
