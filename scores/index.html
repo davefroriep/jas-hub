@@ -182,6 +182,7 @@
     .pill-teal { background: rgba(45, 212, 191, 0.15); color: #5eead4; border: 1px solid rgba(45, 212, 191, 0.35); }
     .pill-red { background: rgba(248, 113, 113, 0.18); color: var(--red); border: 1px solid rgba(248, 113, 113, 0.4); }
     .pill-gold { background: rgba(251, 191, 36, 0.18); color: var(--gold); border: 1px solid rgba(251, 191, 36, 0.45); }
+    .pill-purple { background: rgba(167, 139, 250, 0.2); color: var(--purple); border: 1px solid rgba(167, 139, 250, 0.45); }
     .pill-dim { background: rgba(148, 163, 184, 0.12); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.25); }
     .pdf-pill {
       display: inline-flex;
@@ -197,6 +198,11 @@
       border-radius: 999px;
       white-space: nowrap;
       line-height: 1.3;
+    }
+    .pdf-pill.secondary {
+      background: rgba(148, 163, 184, 0.12);
+      border-color: rgba(148, 163, 184, 0.32);
+      color: #cbd5e1;
     }
     .pdf-pill:hover, .pdf-pill:active {
       background: rgba(45, 212, 191, 0.26);
@@ -216,6 +222,13 @@
       font-variant-numeric: tabular-nums;
       color: #fff;
       line-height: 1.05;
+    }
+    .score-lbl {
+      font-size: 8.5px;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      color: var(--muted);
+      margin-top: 2px;
     }
     .rank-line {
       font-size: 12px;
@@ -286,6 +299,14 @@
     .c-rnk { width: 28px; font-weight: 700; }
     .c-num, .c-score { text-align: right !important; width: 50px; }
     .c-score { font-weight: 800; color: #fff; width: 58px; }
+    table.standings.six-col { font-size: 10px; table-layout: fixed; }
+    table.standings.six-col th { font-size: 8.5px; padding: 3px 2px 5px; }
+    table.standings.six-col td { padding: 6px 2px; overflow: hidden; text-overflow: ellipsis; }
+    table.standings.six-col .c-rnk { width: 24px; }
+    table.standings.six-col .c-team { width: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    table.standings.six-col .c-num { width: 44px; white-space: nowrap; }
+    table.standings.six-col .c-ded { width: 32px; text-align: right !important; white-space: nowrap; }
+    table.standings.six-col .c-score { width: 48px; white-space: nowrap; }
     .jas-tag {
       background: var(--teal);
       color: #042f2e;
@@ -367,7 +388,7 @@
 
   <div id="waiting-container"></div>
 
-  <div class="rev-footer">Rev v1.42 — 2026-12-12 22:18</div>
+  <div class="rev-footer">Rev v1.44 — 2026-12-13 06:07</div>
 
   <script>
     const ALL_JAS = [
@@ -400,36 +421,85 @@
       const divs = data.divisions || [];
       const recentSet = new Set(data.recent_keys || []);
       const postedNames = new Set();
+      let finalsCount = 0;
       const cards = [];
 
+      const teamKey = row => `${(row.program || "").trim().toLowerCase()}|${(row.team || "").trim().toLowerCase()}`;
+      const scoreNum = (row, useEs) => Number(useEs ? (row.es ?? row.ps) : row.ps) || 0;
+
       for (const div of divs) {
-        const rows = div.rows || [];
+        const hasFinals = div.has_finals !== undefined ? Boolean(div.has_finals) : div.rnd === "Finals";
+        const finalsRows = (div.finals_rows && div.finals_rows.length) ? div.finals_rows : (hasFinals ? (div.rows || []) : []);
+        const prelimsRows = (div.prelims_rows && div.prelims_rows.length) ? div.prelims_rows : (!hasFinals ? (div.rows || []) : []);
+        const rows = hasFinals ? finalsRows : prelimsRows;
+        const isTwoDay = div.is_two_day !== undefined ? Boolean(div.is_two_day) : Boolean(prelimsRows.length && hasFinals);
+        const isTwoDayFinal = hasFinals && isTwoDay;
         const total = rows.length;
-        const leader = rows.reduce((m, r) => Math.max(m, Number(r.ps) || 0), 0);
+
+        const prelimByTeam = new Map();
+        for (const pr of prelimsRows) prelimByTeam.set(teamKey(pr), pr);
+
+        const leader = rows.reduce((m, r) => Math.max(m, scoreNum(r, isTwoDayFinal)), 0);
 
         for (const r of rows) {
           if ((r.program || "").toLowerCase() !== "jersey all stars") continue;
           postedNames.add(r.team);
-          const key = `${r.team}|${div.div}|${div.rnd || ""}`;
+          if (hasFinals) finalsCount += 1;
+          const activeRnd = hasFinals ? "Finals" : (div.rnd || "Prelims");
+          const key = `${r.team}|${div.div}|${activeRnd}`;
           const isNew = recentSet.has(key);
           const ded = Number(r.ded) || 0;
-          const ps = Number(r.ps) || 0;
+          const mainScore = scoreNum(r, isTwoDayFinal);
           const rankInt = parseInt(r.rank, 10);
-          const gap = ps - leader;
+          const gap = mainScore - leader;
+          const d1Row = isTwoDayFinal ? prelimByTeam.get(teamKey(r)) : null;
 
+          const roundPill = isTwoDayFinal
+            ? `<span class="pill pill-purple">FINAL · 2-DAY</span>`
+            : (hasFinals ? `<span class="pill pill-purple">FINAL</span>` : "");
           const dedPill = ded === 0
-            ? `<span class="pill pill-teal">HIT ZERO</span>`
-            : `<span class="pill pill-red">DED -${ded}</span>`;
+            ? `<span class="pill pill-teal">${isTwoDayFinal ? "D2 HIT ZERO" : "HIT ZERO"}</span>`
+            : `<span class="pill pill-red">${isTwoDayFinal ? "D2 " : ""}DED -${ded}</span>`;
           const gapPill = rankInt === 1
             ? `<span class="pill pill-gold">1ST PLACE</span>`
             : `<span class="pill pill-dim">${gap.toFixed(2)} vs 1st</span>`;
           const newPill = isNew ? `<span class="pill pill-new">NEW</span>` : "";
+
           const pdfHref = div.pdf_file
             ? `./pdfs/${encodeURIComponent(div.pdf_file)}`
             : (div.pdf_url || "");
+          const primaryPdfLabel = hasFinals
+            ? (isTwoDay ? "📄 Finals PDF ↗" : "📄 Score PDF ↗")
+            : "📄 Day 1 PDF ↗";
           const pdfLink = pdfHref
-            ? `<a class="pdf-pill" href="${esc(pdfHref)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Open ${esc(div.pdf_file || "Varsity Score Breakdown PDF")}">📄 Score PDF ↗</a>`
+            ? `<a class="pdf-pill" href="${esc(pdfHref)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Open ${esc(div.pdf_file || "Varsity Score Breakdown PDF")}">${primaryPdfLabel}</a>`
             : "";
+          const prelimsPdfLink = (hasFinals && div.prelims_pdf_file && div.prelims_pdf_file !== div.pdf_file)
+            ? `<a class="pdf-pill secondary" href="./pdfs/${encodeURIComponent(div.prelims_pdf_file)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Open ${esc(div.prelims_pdf_file)}">📄 Day 1 PDF ↗</a>`
+            : "";
+
+          const scoreLabel = isTwoDayFinal ? "TOTAL" : (hasFinals ? "FINAL" : "DAY 1");
+          const roundSub = isTwoDayFinal
+            ? "Final (2-Day Combined)"
+            : (hasFinals ? "Final (1-Day)" : "Day 1 Prelims");
+
+          const statHtml = isTwoDayFinal
+            ? `
+                <div class="stat-box"><div class="stat-lbl">DAY 1</div><div class="stat-num">${d1Row ? fmtScore(d1Row.ps) : "—"}</div></div>
+                <div class="stat-box"><div class="stat-lbl">DAY 2</div><div class="stat-num">${fmtScore(r.ps)}</div></div>
+                <div class="stat-box"><div class="stat-lbl">D2 DED</div><div class="stat-num">${ded === 0 ? "0.00" : "-" + ded}</div></div>
+                <div class="stat-box"><div class="stat-lbl">TOTAL</div><div class="stat-num">${fmtScore(r.es)}</div></div>
+              `
+            : `
+                <div class="stat-box"><div class="stat-lbl">RAW</div><div class="stat-num">${fmtScore(r.rs)}</div></div>
+                <div class="stat-box"><div class="stat-lbl">DED</div><div class="stat-num">${ded === 0 ? "0.00" : "-" + ded}</div></div>
+                <div class="stat-box"><div class="stat-lbl">${hasFinals ? "FINAL" : "DAY 1"}</div><div class="stat-num">${fmtScore(r.ps)}</div></div>
+                <div class="stat-box"><div class="stat-lbl">VS 1ST</div><div class="stat-num">${rankInt === 1 ? "LEADER" : gap.toFixed(2)}</div></div>
+              `;
+
+          const tableHead = isTwoDayFinal
+            ? `<thead><tr><th class="c-rnk">RNK</th><th class="c-team">TEAM</th><th class="c-num">D1</th><th class="c-num">D2</th><th class="c-ded">DED</th><th class="c-score">TOTAL</th></tr></thead>`
+            : `<thead><tr><th class="c-rnk">RNK</th><th>TEAM</th><th class="c-num">RAW</th><th class="c-num">DED</th><th class="c-score">${hasFinals ? "FINAL" : "DAY 1"}</th></tr></thead>`;
 
           const tableRows = rows.map(row => {
             const isJas = (row.program || "").toLowerCase() === "jersey all stars";
@@ -437,6 +507,19 @@
             const label = isJas
               ? `<span class="jas-tag">JAS</span>${esc(row.team)}`
               : `<span class="other-prog">${esc(row.program)}</span> · ${esc(row.team)}`;
+            if (isTwoDayFinal) {
+              const pRow = prelimByTeam.get(teamKey(row));
+              return `
+                <tr class="${isJas ? "jas-row" : ""}">
+                  <td class="c-rnk">#${esc(row.rank)}</td>
+                  <td class="c-team" title="${esc((row.program || "") + " — " + (row.team || ""))}">${label}</td>
+                  <td class="c-num">${pRow ? fmtScore(pRow.ps) : "—"}</td>
+                  <td class="c-num">${fmtScore(row.ps)}</td>
+                  <td class="c-ded ${rDed === 0 ? "ded-zero" : "ded-hit"}">${rDed === 0 ? "0" : "-" + rDed}</td>
+                  <td class="c-score">${fmtScore(row.es)}</td>
+                </tr>
+              `;
+            }
             return `
               <tr class="${isJas ? "jas-row" : ""}">
                 <td class="c-rnk">#${esc(row.rank)}</td>
@@ -455,29 +538,27 @@
                   <div class="team-name-row">
                     <span class="team-name">${esc(r.team)}</span>
                     ${pdfLink}
+                    ${prelimsPdfLink}
                     ${newPill}
                   </div>
-                  <div class="div-sub">${esc(div.div)}${div.rnd ? " · " + esc(div.rnd) : ""}</div>
+                  <div class="div-sub">${esc(div.div)} · ${roundSub}</div>
                   <div class="pills">
+                    ${roundPill}
                     ${dedPill}
                     ${gapPill}
                   </div>
                 </div>
                 <div class="team-right">
-                  <span class="score-val">${fmtScore(r.ps)}</span>
+                  <span class="score-val">${fmtScore(mainScore)}</span>
+                  <span class="score-lbl">${scoreLabel}</span>
                   <span class="rank-line ${rankInt === 1 ? "first" : ""}">#${esc(r.rank)} of ${total}</span>
                   <span class="chev">▾</span>
                 </div>
               </div>
               <div class="team-detail">
-                <div class="stat-grid">
-                  <div class="stat-box"><div class="stat-lbl">RAW</div><div class="stat-num">${fmtScore(r.rs)}</div></div>
-                  <div class="stat-box"><div class="stat-lbl">DED</div><div class="stat-num">${ded === 0 ? "0.00" : "-" + ded}</div></div>
-                  <div class="stat-box"><div class="stat-lbl">SCORE</div><div class="stat-num">${fmtScore(r.ps)}</div></div>
-                  <div class="stat-box"><div class="stat-lbl">VS 1ST</div><div class="stat-num">${rankInt === 1 ? "LEADER" : gap.toFixed(2)}</div></div>
-                </div>
-                <table class="standings">
-                  <thead><tr><th class="c-rnk">RNK</th><th>TEAM</th><th class="c-num">RAW</th><th class="c-num">DED</th><th class="c-score">SCORE</th></tr></thead>
+                <div class="stat-grid">${statHtml}</div>
+                <table class="standings${isTwoDayFinal ? " six-col" : ""}">
+                  ${tableHead}
                   <tbody>${tableRows}</tbody>
                 </table>
               </div>
@@ -486,7 +567,11 @@
         }
       }
 
-      document.getElementById("posted-count").textContent = `${postedNames.size} / ${ALL_JAS.length} Posted`;
+      document.getElementById("posted-count").textContent = finalsCount === ALL_JAS.length
+        ? `${ALL_JAS.length} / ${ALL_JAS.length} Final`
+        : (finalsCount > 0
+          ? `${postedNames.size} / ${ALL_JAS.length} Posted · ${finalsCount} Final`
+          : `${postedNames.size} / ${ALL_JAS.length} Posted`);
       document.getElementById("teams-container").innerHTML = cards.length
         ? cards.join("")
         : `<div class="empty-msg">No Jersey All Stars scores posted yet.</div>`;

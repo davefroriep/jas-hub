@@ -1,16 +1,74 @@
 {
   "event_title": "2026 Encore Philly Showdown",
   "results_url": "https://tv.varsity.com/events/16156285-2026-encore-philly-showdown/results",
-  "updated_display": "Sat Dec 12 \u00b7 10:18 PM",
-  "recent_keys": [
-    "White Walkers|L2 Junior - Flex|Prelims"
-  ],
+  "updated_display": "Sun Dec 13 \u00b7 6:09 AM",
+  "recent_keys": [],
   "divisions": [
     {
       "div": "L1 Tiny - Novice - Restrictions",
       "rnd": "Finals",
+      "has_prelims": false,
+      "has_finals": true,
+      "is_two_day": false,
       "pdf_url": "https://vtv-integration-function-prod.azurewebsites.net/api/FileDownload?fileId=aHR0cHM6Ly92YXJzaXR5amVua2luc3N0b3JhZ2UuYmxvYi5jb3JlLndpbmRvd3MubmV0L3ZhcnNpdHl0dnByb2QvZGl2aXNpb24tYXZlcmFnZXMtcmVwb3J0cy83MTYzLzE0NTAyLURpdmlzaW9uLUF2ZXJhZ2VzLnBkZg%3D%3D",
       "rows": [
+        {
+          "rank": "1",
+          "program": "Spirit Factory",
+          "team": "Frost",
+          "rs": "9.1",
+          "ded": "0",
+          "ps": "91",
+          "es": "91"
+        },
+        {
+          "rank": "2",
+          "program": "Upper Merion All Stars",
+          "team": "Raindrops",
+          "rs": "8.8333",
+          "ded": "0",
+          "ps": "88.3333",
+          "es": "88.3333"
+        },
+        {
+          "rank": "3",
+          "program": "Jersey All Stars",
+          "team": "Tiny Terrors",
+          "rs": "8.5667",
+          "ded": "0",
+          "ps": "85.6667",
+          "es": "85.6667"
+        },
+        {
+          "rank": "4",
+          "program": "Lady Assassins Elite",
+          "team": "Pink Stars",
+          "rs": "8.2333",
+          "ded": "0.5",
+          "ps": "81.8333",
+          "es": "81.8333"
+        },
+        {
+          "rank": "5",
+          "program": "Twisters Elite",
+          "team": "Baby Boltz",
+          "rs": "8",
+          "ded": "0",
+          "ps": "80",
+          "es": "80"
+        },
+        {
+          "rank": "5",
+          "program": "The Stingray Allstars",
+          "team": "Boss Babies",
+          "rs": "8",
+          "ded": "0",
+          "ps": "80",
+          "es": "80"
+        }
+      ],
+      "prelims_rows": [],
+      "finals_rows": [
         {
           "rank": "1",
           "program": "Spirit Factory",
@@ -71,8 +129,77 @@
     {
       "div": "L1.1 Mini - PREP",
       "rnd": "Finals",
+      "has_prelims": false,
+      "has_finals": true,
+      "is_two_day": false,
       "pdf_url": "https://vtv-integration-function-prod.azurewebsites.net/api/FileDownload?fileId=aHR0cHM6Ly92YXJzaXR5amVua2luc3N0b3JhZ2UuYmxvYi5jb3JlLndpbmRvd3MubmV0L3ZhcnNpdHl0dnByb2QvZGl2aXNpb24tYXZlcmFnZXMtcmVwb3J0cy83MTYzLzE0NDczLURpdmlzaW9uLUF2ZXJhZ2VzLnBkZg%3D%3D",
       "rows": [
+        {
+          "rank": "1",
+          "program": "NJ Premier All Stars",
+          "team": "Mini Majesty",
+          "rs": "40.6",
+          "ded": "0",
+          "ps": "95.5294",
+          "es": "95.5294"
+        },
+        {
+          "rank": "2",
+          "program": "Coast Cheer",
+          "team": "Stingrays (Mini 1.1)",
+          "rs": "40.5667",
+          "ded": "0.15",
+          "ps": "95.301",
+          "es": "95.301"
+        },
+        {
+          "rank": "3",
+          "program": "M.O.T. All-Stars",
+          "team": "Shooting Stars",
+          "rs": "40.2333",
+          "ded": "0",
+          "ps": "94.6667",
+          "es": "94.6667"
+        },
+        {
+          "rank": "4",
+          "program": "Jersey All Stars",
+          "team": "Little Monsters",
+          "rs": "40.2",
+          "ded": "0",
+          "ps": "94.5882",
+          "es": "94.5882"
+        },
+        {
+          "rank": "5",
+          "program": "World Cup",
+          "team": "Mini Mystic",
+          "rs": "40.0667",
+          "ded": "0",
+          "ps": "94.2745",
+          "es": "94.2745"
+        },
+        {
+          "rank": "6",
+          "program": "Twisters Elite",
+          "team": "Lady Lightning",
+          "rs": "39.8",
+          "ded": "0",
+          "ps": "93.6471",
+          "es": "93.6471"
+        },
+        {
+          "rank": "7",
+          "program": "Star Power Athletics",
+          "team": "Mini Models",
+          "rs": "40",
+          "ded": "0.75",
+          "ps": "93.3676",
+          "es": "93.3676"
+        }
+      ],
+      "prelims_rows": [],
+      "finals_rows": [
         {
           "rank": "1",
           "program": "NJ Premier All Stars",
@@ -142,6 +269,9 @@
     {
       "div": "L1 Youth",
       "rnd": "Prelims",
+      "has_prelims": true,
+      "has_finals": false,
+      "is_two_day": true,
       "pdf_url": "https://vtv-integration-function-prod.azurewebsites.net/api/FileDownload?fileId=aHR0cHM6Ly92YXJzaXR5amVua2luc3N0b3JhZ2UuYmxvYi5jb3JlLndpbmRvd3MubmV0L3ZhcnNpdHl0dnByb2QvZGl2aXNpb24tYXZlcmFnZXMtcmVwb3J0cy83MTYzLzE0MzgxLURpdmlzaW9uLUF2ZXJhZ2VzLnBkZg%3D%3D",
       "rows": [
         {
@@ -154,11 +284,27 @@
           "es": "23.7862"
         }
       ],
-      "pdf_file": "Evil Queens - L1 Youth - Prelims.pdf"
+      "prelims_rows": [
+        {
+          "rank": "1",
+          "program": "Jersey All Stars",
+          "team": "Evil Queens",
+          "rs": "43.7667",
+          "ded": "0",
+          "ps": "95.1449",
+          "es": "23.7862"
+        }
+      ],
+      "finals_rows": [],
+      "pdf_file": "Evil Queens - L1 Youth - Prelims.pdf",
+      "prelims_pdf_file": "Evil Queens - L1 Youth - Prelims.pdf"
     },
     {
       "div": "L1 Junior - Flex",
       "rnd": "Prelims",
+      "has_prelims": true,
+      "has_finals": false,
+      "is_two_day": true,
       "pdf_url": "https://vtv-integration-function-prod.azurewebsites.net/api/FileDownload?fileId=aHR0cHM6Ly92YXJzaXR5amVua2luc3N0b3JhZ2UuYmxvYi5jb3JlLndpbmRvd3MubmV0L3ZhcnNpdHl0dnByb2QvZGl2aXNpb24tYXZlcmFnZXMtcmVwb3J0cy83MTYzLzE0NDE3LURpdmlzaW9uLUF2ZXJhZ2VzLnBkZg%3D%3D",
       "rows": [
         {
@@ -198,11 +344,54 @@
           "es": "23.6957"
         }
       ],
-      "pdf_file": "Sea Witches - L1 Junior Flex - Prelims.pdf"
+      "prelims_rows": [
+        {
+          "rank": "1",
+          "program": "The Stingray Allstars",
+          "team": "Trendsetters",
+          "rs": "44.1",
+          "ded": "0",
+          "ps": "95.8696",
+          "es": "23.9674"
+        },
+        {
+          "rank": "2",
+          "program": "Jersey All Stars",
+          "team": "Sea Witches",
+          "rs": "44.2",
+          "ded": "0.85",
+          "ps": "95.237",
+          "es": "23.8093"
+        },
+        {
+          "rank": "3",
+          "program": "World Cup",
+          "team": "Onyx",
+          "rs": "43.6667",
+          "ded": "0",
+          "ps": "94.9275",
+          "es": "23.7319"
+        },
+        {
+          "rank": "4",
+          "program": "World Cup",
+          "team": "Res1stance",
+          "rs": "43.6",
+          "ded": "0",
+          "ps": "94.7826",
+          "es": "23.6957"
+        }
+      ],
+      "finals_rows": [],
+      "pdf_file": "Sea Witches - L1 Junior Flex - Prelims.pdf",
+      "prelims_pdf_file": "Sea Witches - L1 Junior Flex - Prelims.pdf"
     },
     {
       "div": "L2 Junior - Flex",
       "rnd": "Prelims",
+      "has_prelims": true,
+      "has_finals": false,
+      "is_two_day": true,
       "pdf_url": "https://vtv-integration-function-prod.azurewebsites.net/api/FileDownload?fileId=aHR0cHM6Ly92YXJzaXR5amVua2luc3N0b3JhZ2UuYmxvYi5jb3JlLndpbmRvd3MubmV0L3ZhcnNpdHl0dnByb2QvZGl2aXNpb24tYXZlcmFnZXMtcmVwb3J0cy83MTYzLzE0NDIxLURpdmlzaW9uLUF2ZXJhZ2VzLnBkZg%3D%3D",
       "rows": [
         {
@@ -242,11 +431,54 @@
           "es": "24.0167"
         }
       ],
-      "pdf_file": "White Walkers - L2 Junior Flex - Prelims.pdf"
+      "prelims_rows": [
+        {
+          "rank": "1",
+          "program": "Jersey All Stars",
+          "team": "White Walkers",
+          "rs": "48.7667",
+          "ded": "0",
+          "ps": "97.5333",
+          "es": "24.3833"
+        },
+        {
+          "rank": "2",
+          "program": "World Cup",
+          "team": "Cheetah Girls",
+          "rs": "48.1333",
+          "ded": "0",
+          "ps": "96.2667",
+          "es": "24.0667"
+        },
+        {
+          "rank": "3",
+          "program": "The Stingray Allstars",
+          "team": "Influencers",
+          "rs": "48.0333",
+          "ded": "0",
+          "ps": "96.0667",
+          "es": "24.0167"
+        },
+        {
+          "rank": "3",
+          "program": "World Cup",
+          "team": "Junior Jedis",
+          "rs": "48.0333",
+          "ded": "0",
+          "ps": "96.0667",
+          "es": "24.0167"
+        }
+      ],
+      "finals_rows": [],
+      "pdf_file": "White Walkers - L2 Junior Flex - Prelims.pdf",
+      "prelims_pdf_file": "White Walkers - L2 Junior Flex - Prelims.pdf"
     },
     {
       "div": "L3 Junior - Flex",
       "rnd": "Prelims",
+      "has_prelims": true,
+      "has_finals": false,
+      "is_two_day": true,
       "pdf_url": "https://vtv-integration-function-prod.azurewebsites.net/api/FileDownload?fileId=aHR0cHM6Ly92YXJzaXR5amVua2luc3N0b3JhZ2UuYmxvYi5jb3JlLndpbmRvd3MubmV0L3ZhcnNpdHl0dnByb2QvZGl2aXNpb24tYXZlcmFnZXMtcmVwb3J0cy83MTYzLzE0NDIyLURpdmlzaW9uLUF2ZXJhZ2VzLnBkZg%3D%3D",
       "rows": [
         {
@@ -286,11 +518,54 @@
           "es": "23.8333"
         }
       ],
-      "pdf_file": "Sinners - L3 Junior Flex - Prelims.pdf"
+      "prelims_rows": [
+        {
+          "rank": "1",
+          "program": "Jersey All Stars",
+          "team": "Sinners",
+          "rs": "48.9333",
+          "ded": "0",
+          "ps": "97.8667",
+          "es": "24.4667"
+        },
+        {
+          "rank": "2",
+          "program": "NFINITE All Stars",
+          "team": "RECKLESS",
+          "rs": "48.8",
+          "ded": "0",
+          "ps": "97.6",
+          "es": "24.4"
+        },
+        {
+          "rank": "3",
+          "program": "World Cup",
+          "team": "Code Black",
+          "rs": "48.2333",
+          "ded": "0",
+          "ps": "96.4667",
+          "es": "24.1167"
+        },
+        {
+          "rank": "4",
+          "program": "The Stingray Allstars",
+          "team": "Posh",
+          "rs": "47.6667",
+          "ded": "0",
+          "ps": "95.3333",
+          "es": "23.8333"
+        }
+      ],
+      "finals_rows": [],
+      "pdf_file": "Sinners - L3 Junior Flex - Prelims.pdf",
+      "prelims_pdf_file": "Sinners - L3 Junior Flex - Prelims.pdf"
     },
     {
       "div": "L4 Junior",
       "rnd": "Prelims",
+      "has_prelims": true,
+      "has_finals": false,
+      "is_two_day": true,
       "pdf_url": "https://vtv-integration-function-prod.azurewebsites.net/api/FileDownload?fileId=aHR0cHM6Ly92YXJzaXR5amVua2luc3N0b3JhZ2UuYmxvYi5jb3JlLndpbmRvd3MubmV0L3ZhcnNpdHl0dnByb2QvZGl2aXNpb24tYXZlcmFnZXMtcmVwb3J0cy83MTYzLzE0MzkzLURpdmlzaW9uLUF2ZXJhZ2VzLnBkZg%3D%3D",
       "rows": [
         {
@@ -303,11 +578,27 @@
           "es": "24.0083"
         }
       ],
-      "pdf_file": "Kryptonite - L4 Junior - Prelims.pdf"
+      "prelims_rows": [
+        {
+          "rank": "1",
+          "program": "Jersey All Stars",
+          "team": "Kryptonite",
+          "rs": "48.2667",
+          "ded": "0.5",
+          "ps": "96.0333",
+          "es": "24.0083"
+        }
+      ],
+      "finals_rows": [],
+      "pdf_file": "Kryptonite - L4 Junior - Prelims.pdf",
+      "prelims_pdf_file": "Kryptonite - L4 Junior - Prelims.pdf"
     },
     {
       "div": "L4 - U18",
       "rnd": "Prelims",
+      "has_prelims": true,
+      "has_finals": false,
+      "is_two_day": true,
       "pdf_url": "https://vtv-integration-function-prod.azurewebsites.net/api/FileDownload?fileId=aHR0cHM6Ly92YXJzaXR5amVua2luc3N0b3JhZ2UuYmxvYi5jb3JlLndpbmRvd3MubmV0L3ZhcnNpdHl0dnByb2QvZGl2aXNpb24tYXZlcmFnZXMtcmVwb3J0cy83MTYzLzE0NDQ3LURpdmlzaW9uLUF2ZXJhZ2VzLnBkZg%3D%3D",
       "rows": [
         {
@@ -320,11 +611,27 @@
           "es": "23.8083"
         }
       ],
-      "pdf_file": "Sirens - L4 U18 - Prelims.pdf"
+      "prelims_rows": [
+        {
+          "rank": "1",
+          "program": "Jersey All Stars",
+          "team": "Sirens",
+          "rs": "95.2333",
+          "ded": "0",
+          "ps": "95.2333",
+          "es": "23.8083"
+        }
+      ],
+      "finals_rows": [],
+      "pdf_file": "Sirens - L4 U18 - Prelims.pdf",
+      "prelims_pdf_file": "Sirens - L4 U18 - Prelims.pdf"
     },
     {
       "div": "L5 Senior",
       "rnd": "Prelims",
+      "has_prelims": true,
+      "has_finals": false,
+      "is_two_day": true,
       "pdf_url": "https://vtv-integration-function-prod.azurewebsites.net/api/FileDownload?fileId=aHR0cHM6Ly92YXJzaXR5amVua2luc3N0b3JhZ2UuYmxvYi5jb3JlLndpbmRvd3MubmV0L3ZhcnNpdHl0dnByb2QvZGl2aXNpb24tYXZlcmFnZXMtcmVwb3J0cy83MTYzLzE0Mzk3LURpdmlzaW9uLUF2ZXJhZ2VzLnBkZg%3D%3D",
       "rows": [
         {
@@ -355,7 +662,38 @@
           "es": "23.2625"
         }
       ],
-      "pdf_file": "Wicked - L5 Senior - Prelims.pdf"
+      "prelims_rows": [
+        {
+          "rank": "1",
+          "program": "NFINITE All Stars",
+          "team": "CODE BLACK",
+          "rs": "48.4333",
+          "ded": "0",
+          "ps": "96.8667",
+          "es": "24.2167"
+        },
+        {
+          "rank": "2",
+          "program": "Jersey All Stars",
+          "team": "Wicked",
+          "rs": "48",
+          "ded": "0.25",
+          "ps": "95.75",
+          "es": "23.9375"
+        },
+        {
+          "rank": "3",
+          "program": "Upper Merion All Stars",
+          "team": "Halos",
+          "rs": "47.4",
+          "ded": "1.75",
+          "ps": "93.05",
+          "es": "23.2625"
+        }
+      ],
+      "finals_rows": [],
+      "pdf_file": "Wicked - L5 Senior - Prelims.pdf",
+      "prelims_pdf_file": "Wicked - L5 Senior - Prelims.pdf"
     }
   ]
 }
