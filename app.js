@@ -364,18 +364,14 @@ function renderLiveStripCore(animDir = 0) {
     .sort((a, b) => a.order - b.order);
 
   const d = stage.driftMin;
+  $("live-strip-label").textContent = "Hall C";
   if (!live) {
-    $("live-strip-label").textContent = stage.entry ? "📡 Hall C Stage Pulse (Clock Est.)" : "📡 Hall C Stage Pulse";
-    pill.textContent = "Schedule Mode (±0m)";
+    pill.textContent = "On Schedule";
   } else {
-    const driftTxt = d > 0 ? `+${d}m behind` : (d < 0 ? `${d}m ahead` : "On time (±0m)");
+    const driftTxt = d > 0 ? `+${d}m behind` : (d < 0 ? `${Math.abs(d)}m ahead` : "On time");
     if (d > 2) pill.classList.add("late");
     else if (d < -2) pill.classList.add("early");
-    pill.textContent = `Hall C: ${driftTxt}`;
-    const ageTxt = formatAge(live.updatedAt);
-    $("live-strip-label").textContent = stage.isExact
-      ? `🟢 LIVE HALL PULSE (${ageTxt})`
-      : `🟢 LIVE OFFSET + CLOCK (${ageTxt})`;
+    pill.textContent = driftTxt;
   }
 
   const shown = browsing
