@@ -657,22 +657,18 @@ function recordTruthTap(entry) {
   }).catch(() => {});
 }
 
-// minsUp = 0 -> on the mat right now; >0 -> goes up in N minutes (fixes the offset during breaks / lunch)
-function proSetUp(entry, minsUp, suffix = "") {
+// Mark the shown team as on the mat right now (writes live hall offset + ground-truth calibration tap)
+function proSetOnMat(entry, suffix = "") {
   if (getTodayIso() !== currentDay) { proMsgText = "Controls only work on the competition day."; proMsgErr = true; renderProBar(); return; }
   const sched = parseMinutes(entry.compete);
   if (sched === null) return;
-  if (minsUp === 0) {
-    recordTruthTap(entry);
-    if (!suffix) suffix = " • 🎯 delay sync";
-  }
-  const drift = Math.round(proNowMins() + minsUp - sched);
+  recordTruthTap(entry);
+  if (!suffix) suffix = " • 🎯 delay sync";
+  const drift = Math.round(proNowMins() - sched);
   const who = entry.team || entry.program;
   pushLiveFromApp(
-    { active: true, order: minsUp === 0 ? entry.order : 0, driftMin: drift },
-    minsUp === 0
-      ? `📍 ${who} on mat • ${drift >= 0 ? "+" : ""}${drift}m${suffix}`
-      : `⏱ ${who} up in ${minsUp}m • offset ${drift >= 0 ? "+" : ""}${drift}m`
+    { active: true, order: entry.order, driftMin: drift },
+    `📍 ${who} on mat • ${drift >= 0 ? "+" : ""}${drift}m${suffix}`
   );
 }
 
@@ -689,7 +685,7 @@ function renderOcrClock(o) {
   return `<div class="ocr-clock">
     <div class="ocr-sub">⏱ ${last}</div>
     ${p && p.math ? `<div class="ocr-math">${p.math}</div>` : ""}
-    ${o.calib ? `<div class="ocr-math">🎯 calibrated: banner lag ${o.calib.medianSec}s (n=${o.calib.n}, last ${o.calib.lastSec}s)</div>` : `<div class="ocr-math">🎯 auto-calibrates when you tap 📍 On Mat as a team starts (using ${ctl.delaySec}s)</div>`}
+    ${o.calib ? `<div class="ocr-math">🎯 calibrated: banner lag ${o.calib.medianSec}s (n=${o.calib.n}, last ${o.calib.lastSec}s)</div>` : `<div class="ocr-math">🎯 auto-calibrates when you tap 📍 On Mat Now as a team starts (using ${ctl.delaySec}s)</div>`}
     <div class="ocr-ctl">
       <button class="pro-chip ${ctl.push ? "on" : ""}" data-pro="ocrpush">${ctl.push ? "OCR drives clock: ON" : "OCR drives clock: OFF"}</button>
       <button class="pro-chip" data-pro="ocrdelay">Delay ${ctl.delaySec}s ✎</button>
@@ -834,20 +830,12 @@ function renderProBar() {
     </span>
   </div>` + renderOcrCompare(stage);
   const behind = browsing && browseOffsetOf(stage, browseOrder) < 0;
-  if (shown && !shown.is_break && (!browsing || behind)) {
-    html += `<button class="pro-btn primary" data-pro="onmat">📍 On Mat: ${name}${behind ? " (move back)" : ""}</button>`;
-  } else if (shown && !shown.is_break && browsing) {
-    html += `<div class="pro-lbl">⏱ ${name} goes up in…</div>
-      <div class="pro-chips">
-        <button class="pro-chip" data-pro="up" data-m="0">Now</button>
-        <button class="pro-chip" data-pro="up" data-m="5">5m</button>
-        <button class="pro-chip" data-pro="up" data-m="10">10m</button>
-        <button class="pro-chip" data-pro="up" data-m="15">15m</button>
-        <button class="pro-chip" data-pro="up" data-m="20">20m</button>
-        <button class="pro-chip" data-pro="up" data-m="custom">✎</button>
-      </div>`;
+  if (shown && !shown.is_break) {
+    html += `<button class="pro-btn primary" data-pro="onmat">📍 On Mat Now: ${name}${behind ? " (move back)" : ""}</button>`;
+  } else if (shown && shown.is_break) {
+    html += `<div class="pro-lbl">Break in progress — swipe ◀ ▶ to a team to mark it on mat now.</div>`;
   } else {
-    html += `<div class="pro-lbl">Break in progress — swipe ◀ ▶ to a team to set it on mat / when it goes up.</div>`;
+    html += `<div class="pro-lbl">No team on stage — swipe ◀ ▶ to a team to mark it on mat now.</div>`;
   }
   html += `<button class="pro-btn clear" data-pro="clear">⏹ Clear offset (back to schedule)</button>`;
   if (proMsgText) html += `<div class="pro-msg${proMsgErr ? " err" : ""}">${proMsgText}</div>`;
@@ -917,15 +905,7 @@ function renderProBar() {
     if (act === "clear") {
       pushLiveFromApp({ active: false, order: 0, driftMin: 0 }, "⏹ Cleared — back to printed schedule.");
     } else if (act === "onmat" && shown) {
-      proSetUp(shown, 0);
-    } else if (act === "up" && shown) {
-      let m = b.dataset.m;
-      if (m === "custom") {
-        const v = prompt(`Minutes until ${shown.team || shown.program} goes up (0 = now):`, "10");
-        if (v === null || v.trim() === "" || Number.isNaN(Number(v))) return;
-        m = v;
-      }
-      proSetUp(shown, Math.max(0, Math.min(180, Math.round(Number(m)))));
+      proSetOnMat(shown);
     }
   });
 })();
