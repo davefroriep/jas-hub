@@ -388,7 +388,7 @@
 
   <div id="waiting-container"></div>
 
-  <div class="rev-footer">Rev v1.44 — 2026-12-13 06:07</div>
+  <div class="rev-footer">Rev v1.47 — 2026-12-13 11:20</div>
 
   <script>
     const ALL_JAS = [
@@ -411,7 +411,24 @@
       return s;
     }
 
+    function syncToggleBtn() {
+      const cards = [...document.querySelectorAll(".team-card")];
+      allExpanded = cards.length > 0 && cards.every(c => c.classList.contains("open"));
+      document.getElementById("btn-toggle-all").textContent = allExpanded ? "Collapse All" : "Expand All";
+    }
+
+    function toggleTeamCard(cardEl) {
+      if (!cardEl) return;
+      cardEl.classList.toggle("open");
+      syncToggleBtn();
+    }
+
     function renderScores(data) {
+      const openKeys = new Set(
+        [...document.querySelectorAll(".team-card.open")]
+          .map(el => el.dataset.cardKey)
+          .filter(Boolean)
+      );
       document.getElementById("event-title").textContent = data.event_title || "2026 Encore Philly Showdown";
       if (data.results_url) document.getElementById("varsity-link").href = data.results_url;
       document.getElementById("updated-at").textContent = data.updated_display
@@ -448,6 +465,8 @@
           const activeRnd = hasFinals ? "Finals" : (div.rnd || "Prelims");
           const key = `${r.team}|${div.div}|${activeRnd}`;
           const isNew = recentSet.has(key);
+          const cardKey = `${r.team}|${div.div}`;
+          const shouldOpen = allExpanded || openKeys.has(cardKey);
           const ded = Number(r.ded) || 0;
           const mainScore = scoreNum(r, isTwoDayFinal);
           const rankInt = parseInt(r.rank, 10);
@@ -532,8 +551,8 @@
           }).join("");
 
           cards.push(`
-            <div class="team-card ${isNew ? "is-new open" : ""}">
-              <div class="team-summary" role="button" tabindex="0" onclick="this.parentElement.classList.toggle('open')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();this.parentElement.classList.toggle('open');}">
+            <div class="team-card${isNew ? " is-new" : ""}${shouldOpen ? " open" : ""}" data-card-key="${esc(cardKey)}">
+              <div class="team-summary" role="button" tabindex="0" onclick="toggleTeamCard(this.parentElement)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toggleTeamCard(this.parentElement);}">
                 <div class="team-left">
                   <div class="team-name-row">
                     <span class="team-name">${esc(r.team)}</span>
@@ -583,6 +602,7 @@
              <div class="waiting-list">${waiting.map(t => `<span class="wait-chip">${esc(t)}</span>`).join("")}</div>
            </div>`
         : "";
+      syncToggleBtn();
     }
 
     async function loadScores() {
