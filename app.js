@@ -1118,7 +1118,7 @@ function renderRivalsSection() {
     (currentTier === 4 || starredTeams.includes(e.team))
   ).sort((a, b) => a.order - b.order);
 
-  $("rivals-hdr-title").textContent = currentTier === 3 ? "🏆 My Division Rivals" : "🏆 All JAS Division Scouting";
+  $("rivals-hdr-title").textContent = currentTier === 3 ? "🏆 My Division Rivals" : "🏆 All JAS Divisions & Rivals";
   $("rivals-hdr-sub").textContent = `${targetJasEntries.length} division${targetJasEntries.length === 1 ? "" : "s"}`;
 
   $("rivals-container").innerHTML = targetJasEntries.map(jas => {
