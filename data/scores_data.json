@@ -1,11 +1,11 @@
 {
   "event_title": "2026 Encore Philly Showdown",
   "results_url": "https://tv.varsity.com/events/16156285-2026-encore-philly-showdown/results",
-  "updated_display": "Sat Dec 12 \u00b7 9:50 PM",
+  "updated_display": "Sat Dec 12 \u00b7 9:52 PM",
   "recent_keys": [
-    "Evil Queens|L1 Youth|Prelims",
-    "Sinners|L3 Junior - Flex|Prelims",
-    "Sirens|L4 - U18|Prelims"
+    "Sea Witches|L1 Junior - Flex|Prelims",
+    "Kryptonite|L4 Junior|Prelims",
+    "Wicked|L5 Senior|Prelims"
   ],
   "divisions": [
     {
@@ -153,6 +153,48 @@
       ]
     },
     {
+      "div": "L1 Junior - Flex",
+      "rnd": "Prelims",
+      "rows": [
+        {
+          "rank": "1",
+          "program": "The Stingray Allstars",
+          "team": "Trendsetters",
+          "rs": "44.1",
+          "ded": "0",
+          "ps": "95.8696",
+          "es": "23.9674"
+        },
+        {
+          "rank": "2",
+          "program": "Jersey All Stars",
+          "team": "Sea Witches",
+          "rs": "44.2",
+          "ded": "0.85",
+          "ps": "95.237",
+          "es": "23.8093"
+        },
+        {
+          "rank": "3",
+          "program": "World Cup",
+          "team": "Onyx",
+          "rs": "43.6667",
+          "ded": "0",
+          "ps": "94.9275",
+          "es": "23.7319"
+        },
+        {
+          "rank": "4",
+          "program": "World Cup",
+          "team": "Res1stance",
+          "rs": "43.6",
+          "ded": "0",
+          "ps": "94.7826",
+          "es": "23.6957"
+        }
+      ]
+    },
+    {
       "div": "L3 Junior - Flex",
       "rnd": "Prelims",
       "rows": [
@@ -195,6 +237,21 @@
       ]
     },
     {
+      "div": "L4 Junior",
+      "rnd": "Prelims",
+      "rows": [
+        {
+          "rank": "1",
+          "program": "Jersey All Stars",
+          "team": "Kryptonite",
+          "rs": "48.2667",
+          "ded": "0.5",
+          "ps": "96.0333",
+          "es": "24.0083"
+        }
+      ]
+    },
+    {
       "div": "L4 - U18",
       "rnd": "Prelims",
       "rows": [
@@ -206,6 +263,39 @@
           "ded": "0",
           "ps": "95.2333",
           "es": "23.8083"
+        }
+      ]
+    },
+    {
+      "div": "L5 Senior",
+      "rnd": "Prelims",
+      "rows": [
+        {
+          "rank": "1",
+          "program": "NFINITE All Stars",
+          "team": "CODE BLACK",
+          "rs": "48.4333",
+          "ded": "0",
+          "ps": "96.8667",
+          "es": "24.2167"
+        },
+        {
+          "rank": "2",
+          "program": "Jersey All Stars",
+          "team": "Wicked",
+          "rs": "48",
+          "ded": "0.25",
+          "ps": "95.75",
+          "es": "23.9375"
+        },
+        {
+          "rank": "3",
+          "program": "Upper Merion All Stars",
+          "team": "Halos",
+          "rs": "47.4",
+          "ded": "1.75",
+          "ps": "93.05",
+          "es": "23.2625"
         }
       ]
     }
