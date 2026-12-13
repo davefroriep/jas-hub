@@ -156,7 +156,6 @@ async function loadData() {
 
   const satCount = ENTRIES.filter(e => e.date === "2026-12-12").length;
   const sunCount = ENTRIES.filter(e => e.date === "2026-12-13").length;
-  $("full-total-pill").textContent = String(ENTRIES.length);
   if ($("sat-tab-cnt")) $("sat-tab-cnt").textContent = `(${satCount})`;
   if ($("sun-tab-cnt")) $("sun-tab-cnt").textContent = `(${sunCount})`;
   if ($("ev-name")) $("ev-name").textContent = EVENT.event_name;

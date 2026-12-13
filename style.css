@@ -129,11 +129,11 @@ button {
   color: #fff;
 }
 
-/* Primary Top View Bar (My Hub vs Dedicated Full Schedule) */
+/* Primary Schedule Toggle (50/50 JAS Schedule vs Full Schedule) */
 .top-mode-bar {
   margin-top: 10px;
   display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.72fr) minmax(0, 1.25fr);
+  grid-template-columns: 1fr 1fr;
   gap: 5px;
   background: var(--bg-card);
   border: 1px solid var(--border);
@@ -142,9 +142,9 @@ button {
 }
 
 .mode-btn {
-  padding: 8px 6px;
+  padding: 8px 10px;
   border-radius: 8px;
-  font-size: 0.72rem;
+  font-size: 0.78rem;
   font-weight: 800;
   white-space: nowrap;
   color: var(--text-muted);
@@ -159,15 +159,6 @@ button {
   background: linear-gradient(135deg, #0d9488, #0284c7);
   color: #fff;
   box-shadow: 0 2px 10px rgba(20, 184, 166, 0.28);
-}
-
-.mode-count {
-  font-size: 0.67rem;
-  font-weight: 800;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.16);
-  color: #fff;
 }
 
 .tab-cnt {
@@ -202,6 +193,38 @@ button {
   font-size: 0.76rem;
   color: var(--text-muted);
   margin-top: 2px;
+}
+
+.event-banner-actions {
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.scores-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(20, 184, 166, 0.14);
+  border: 1px solid rgba(20, 184, 166, 0.42);
+  color: #5eead4;
+  font-size: 0.76rem;
+  font-weight: 800;
+  text-decoration: none;
+  letter-spacing: 0.1px;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.scores-pill:hover, .scores-pill:active {
+  background: rgba(20, 184, 166, 0.26);
+  border-color: var(--teal);
+  color: #fff;
 }
 
 .status-chip {
