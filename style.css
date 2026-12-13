@@ -173,13 +173,13 @@ button {
   background: linear-gradient(180deg, rgba(20,184,166,0.10), rgba(15,23,42,0.9));
   border: 1px solid rgba(20,184,166,0.35);
   border-radius: var(--radius);
-  padding: 11px 13px;
+  padding: 10px 12px;
 }
 
 .event-banner-top {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
+  align-items: center;
   gap: 8px;
 }
 
@@ -195,21 +195,11 @@ button {
   margin-top: 2px;
 }
 
-.event-banner-actions {
-  margin-top: 9px;
-  padding-top: 8px;
-  border-top: 1px solid rgba(148, 163, 184, 0.16);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
 .scores-pill {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 4px 11px;
+  justify-content: center;
+  padding: 4px 12px;
   border-radius: 999px;
   background: rgba(20, 184, 166, 0.14);
   border: 1px solid rgba(20, 184, 166, 0.42);
@@ -217,6 +207,7 @@ button {
   font-size: 0.76rem;
   font-weight: 800;
   text-decoration: none;
+  white-space: nowrap;
   letter-spacing: 0.1px;
   transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
@@ -225,41 +216,6 @@ button {
   background: rgba(20, 184, 166, 0.26);
   border-color: var(--teal);
   color: #fff;
-}
-
-.status-chip {
-  font-size: 0.68rem;
-  font-weight: 700;
-  padding: 4px 8px;
-  border-radius: 999px;
-  background: rgba(15, 23, 42, 0.9);
-  border: 1px solid var(--border);
-  white-space: nowrap;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--text-muted);
-}
-
-.status-chip:hover {
-  border-color: var(--teal);
-  color: #fff;
-}
-
-.status-chip .dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--teal);
-}
-
-.status-chip.live .dot {
-  background: var(--green);
-  box-shadow: 0 0 8px var(--green);
-}
-
-.status-chip.sim .dot {
-  background: var(--gold);
 }
 
 .basis-row {
@@ -1112,8 +1068,8 @@ footer.rev-footer {
 }
 
 /* Banner info link + document links */
-.banner-right { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
-.info-link { font-size: 0.78rem; font-weight: 800; padding: 2px 4px; }
+.banner-right { display: flex; flex-direction: column; align-items: flex-end; gap: 5px; flex-shrink: 0; }
+.info-link { font-size: 0.76rem; font-weight: 800; padding: 1px 4px; }
 .doc-links { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
 .doc-link {
   display: flex; align-items: center; gap: 10px;

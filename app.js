@@ -174,7 +174,6 @@ async function loadData() {
   syncViewModeUI();
   syncTierButtons();
   syncDayTabsUI();
-  updateConnectionChip();
   renderAll();
   startLivePolling();
 }
@@ -230,18 +229,6 @@ function syncTierButtons() {
     b.classList.toggle("active", Number(b.dataset.tier) === currentTier);
   });
   $("tier-desc").textContent = TIER_DESCRIPTIONS[currentTier] || "";
-}
-
-function updateConnectionChip(err = false) {
-  const chip = $("conn-chip");
-  const live = getActiveLive();
-  if (live) {
-    chip.classList.add("live");
-    $("conn-text").textContent = err ? "Live (Cached)" : "Live Pulse";
-  } else {
-    chip.classList.remove("live");
-    $("conn-text").textContent = navigator.onLine && !err ? "Online • Cached" : "Offline Ready";
-  }
 }
 
 function getEffectiveStageState(dayStr, live) {
@@ -1273,7 +1260,6 @@ function renderSeasonModal() {
 }
 
 function renderAll() {
-  updateConnectionChip();
   renderLiveStrip();
   if (currentViewMode === "full") {
     renderFullHallSection();
@@ -1296,12 +1282,9 @@ async function fetchOcrState() {
   renderProBar();
 }
 
-async function fetchLivePulse(manual = false) {
+async function fetchLivePulse() {
   if (!APP_DATA) return;
   fetchOcrState();
-  if (manual) {
-    $("conn-text").textContent = "Refreshing...";
-  }
   try {
     const url = `${RTDB_BASE}/jas2027_live/${APP_DATA.active_event_id}/hall_c.json`;
     const resp = await fetch(url, { cache: "no-store" });
@@ -1316,7 +1299,7 @@ async function fetchLivePulse(manual = false) {
     }
     renderAll();
   } catch (err) {
-    updateConnectionChip(true);
+    /* offline fallback */
   }
 }
 
@@ -1359,7 +1342,6 @@ if (proGear) {
     setProMode(!IS_PRO, { keepUnlocked: true, scrollTop: !IS_PRO });
   });
 }
-$("conn-chip").addEventListener("click", () => fetchLivePulse(true));
 $("btn-mode-hub").addEventListener("click", () => setViewMode("hub"));
 $("btn-mode-full").addEventListener("click", () => setViewMode("full"));
 
