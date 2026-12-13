@@ -1,8 +1,12 @@
 {
   "event_title": "2026 Encore Philly Showdown",
   "results_url": "https://tv.varsity.com/events/16156285-2026-encore-philly-showdown/results",
-  "updated_display": "Sat Dec 12 \u00b7 4:17 PM",
-  "recent_keys": [],
+  "updated_display": "Sat Dec 12 \u00b7 9:50 PM",
+  "recent_keys": [
+    "Evil Queens|L1 Youth|Prelims",
+    "Sinners|L3 Junior - Flex|Prelims",
+    "Sirens|L4 - U18|Prelims"
+  ],
   "divisions": [
     {
       "div": "L1 Tiny - Novice - Restrictions",
@@ -130,6 +134,78 @@
           "ded": "0.75",
           "ps": "93.3676",
           "es": "93.3676"
+        }
+      ]
+    },
+    {
+      "div": "L1 Youth",
+      "rnd": "Prelims",
+      "rows": [
+        {
+          "rank": "1",
+          "program": "Jersey All Stars",
+          "team": "Evil Queens",
+          "rs": "43.7667",
+          "ded": "0",
+          "ps": "95.1449",
+          "es": "23.7862"
+        }
+      ]
+    },
+    {
+      "div": "L3 Junior - Flex",
+      "rnd": "Prelims",
+      "rows": [
+        {
+          "rank": "1",
+          "program": "Jersey All Stars",
+          "team": "Sinners",
+          "rs": "48.9333",
+          "ded": "0",
+          "ps": "97.8667",
+          "es": "24.4667"
+        },
+        {
+          "rank": "2",
+          "program": "NFINITE All Stars",
+          "team": "RECKLESS",
+          "rs": "48.8",
+          "ded": "0",
+          "ps": "97.6",
+          "es": "24.4"
+        },
+        {
+          "rank": "3",
+          "program": "World Cup",
+          "team": "Code Black",
+          "rs": "48.2333",
+          "ded": "0",
+          "ps": "96.4667",
+          "es": "24.1167"
+        },
+        {
+          "rank": "4",
+          "program": "The Stingray Allstars",
+          "team": "Posh",
+          "rs": "47.6667",
+          "ded": "0",
+          "ps": "95.3333",
+          "es": "23.8333"
+        }
+      ]
+    },
+    {
+      "div": "L4 - U18",
+      "rnd": "Prelims",
+      "rows": [
+        {
+          "rank": "1",
+          "program": "Jersey All Stars",
+          "team": "Sirens",
+          "rs": "95.2333",
+          "ded": "0",
+          "ps": "95.2333",
+          "es": "23.8083"
         }
       ]
     }
