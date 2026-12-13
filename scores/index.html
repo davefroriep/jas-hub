@@ -367,7 +367,7 @@
 
   <div id="waiting-container"></div>
 
-  <div class="rev-footer">Rev v1.41 — 2026-12-12 22:15</div>
+  <div class="rev-footer">Rev v1.42 — 2026-12-12 22:18</div>
 
   <script>
     const ALL_JAS = [
@@ -424,8 +424,11 @@
             ? `<span class="pill pill-gold">1ST PLACE</span>`
             : `<span class="pill pill-dim">${gap.toFixed(2)} vs 1st</span>`;
           const newPill = isNew ? `<span class="pill pill-new">NEW</span>` : "";
-          const pdfLink = div.pdf_url
-            ? `<a class="pdf-pill" href="${esc(div.pdf_url)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Open Varsity Score Breakdown PDF">📄 Score PDF ↗</a>`
+          const pdfHref = div.pdf_file
+            ? `./pdfs/${encodeURIComponent(div.pdf_file)}`
+            : (div.pdf_url || "");
+          const pdfLink = pdfHref
+            ? `<a class="pdf-pill" href="${esc(pdfHref)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Open ${esc(div.pdf_file || "Varsity Score Breakdown PDF")}">📄 Score PDF ↗</a>`
             : "";
 
           const tableRows = rows.map(row => {

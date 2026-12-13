@@ -1,7 +1,7 @@
 {
   "event_title": "2026 Encore Philly Showdown",
   "results_url": "https://tv.varsity.com/events/16156285-2026-encore-philly-showdown/results",
-  "updated_display": "Sat Dec 12 \u00b7 10:10 PM",
+  "updated_display": "Sat Dec 12 \u00b7 10:14 PM",
   "recent_keys": [],
   "divisions": [
     {
@@ -63,7 +63,8 @@
           "ps": "80",
           "es": "80"
         }
-      ]
+      ],
+      "pdf_file": "Tiny Terrors - L1 Tiny Novice Restrictions - Finals.pdf"
     },
     {
       "div": "L1.1 Mini - PREP",
@@ -133,7 +134,8 @@
           "ps": "93.3676",
           "es": "93.3676"
         }
-      ]
+      ],
+      "pdf_file": "Little Monsters - L1.1 Mini PREP - Finals.pdf"
     },
     {
       "div": "L1 Youth",
@@ -149,7 +151,8 @@
           "ps": "95.1449",
           "es": "23.7862"
         }
-      ]
+      ],
+      "pdf_file": "Evil Queens - L1 Youth - Prelims.pdf"
     },
     {
       "div": "L1 Junior - Flex",
@@ -192,7 +195,8 @@
           "ps": "94.7826",
           "es": "23.6957"
         }
-      ]
+      ],
+      "pdf_file": "Sea Witches - L1 Junior Flex - Prelims.pdf"
     },
     {
       "div": "L3 Junior - Flex",
@@ -235,7 +239,8 @@
           "ps": "95.3333",
           "es": "23.8333"
         }
-      ]
+      ],
+      "pdf_file": "Sinners - L3 Junior Flex - Prelims.pdf"
     },
     {
       "div": "L4 Junior",
@@ -251,7 +256,8 @@
           "ps": "96.0333",
           "es": "24.0083"
         }
-      ]
+      ],
+      "pdf_file": "Kryptonite - L4 Junior - Prelims.pdf"
     },
     {
       "div": "L4 - U18",
@@ -267,7 +273,8 @@
           "ps": "95.2333",
           "es": "23.8083"
         }
-      ]
+      ],
+      "pdf_file": "Sirens - L4 U18 - Prelims.pdf"
     },
     {
       "div": "L5 Senior",
@@ -301,7 +308,8 @@
           "ps": "93.05",
           "es": "23.2625"
         }
-      ]
+      ],
+      "pdf_file": "Wicked - L5 Senior - Prelims.pdf"
     }
   ]
 }
