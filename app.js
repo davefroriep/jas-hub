@@ -1,8 +1,11 @@
 // Register Offline-First Service Worker + Seamless Auto-Refresh on Version Bump
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
-    navigator.serviceWorker.register("./sw.js").then(reg => {
+    navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).then(reg => {
       reg.update().catch(() => {});
+      document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "visible") reg.update().catch(() => {});
+      });
     }).catch(err => console.warn("SW reg warning:", err));
   });
   const hadController = Boolean(navigator.serviceWorker.controller);
@@ -149,8 +152,12 @@ function getRemainingMinutesToEntry(targetEntry, live) {
   return null;
 }
 
+function getHallLabel(entry) {
+  return (entry && entry.hall) || (EVENT && EVENT.hall_label) || "Arena";
+}
+
 async function loadData() {
-  const resp = await fetch("./data/app_data.json");
+  const resp = await fetch("./data/app_data.json", { cache: "no-cache" });
   APP_DATA = await resp.json();
   const evId = APP_DATA.active_event_id;
   EVENT = APP_DATA.events[evId];
@@ -358,7 +365,7 @@ function renderLiveStripCore(animDir = 0) {
     .sort((a, b) => a.order - b.order);
 
   const d = stage.driftMin;
-  $("live-strip-label").textContent = "Hall C";
+  $("live-strip-label").textContent = getHallLabel();
   if (!live) {
     pill.textContent = "On Schedule";
   } else {
@@ -397,22 +404,22 @@ function renderLiveStripCore(animDir = 0) {
   } else {
     mainEl.classList.add("msg");
     $("stage-order").textContent = "";
-    badge.textContent = "HALL C";
+    badge.textContent = getHallLabel().toUpperCase();
     badge.classList.add("live");
     if (stage.isBeforeStart && stage.nextEntry) {
       if (live) strip.classList.add("is-live");
       const first = stage.nextEntry;
       const est = d !== 0 ? getAdjustedTime(first.compete, { driftMin: d }) : null;
-      mainEl.textContent = `Hall C Opens Soon — #1 ${first.team || first.program}`;
+      mainEl.textContent = `${getHallLabel(first)} Opens Soon — #1 ${first.team || first.program}`;
       $("live-stage-sub").textContent = `First routine at ${est ? `Est ${est} (Sched ${first.compete})` : first.compete} • ${first.division}`;
     } else if (stage.isAfterEnd) {
-      mainEl.textContent = "Hall C Scheduled Routines Complete";
+      mainEl.textContent = `${getHallLabel()} Scheduled Routines Complete`;
       $("live-stage-sub").textContent = `All ${ENTRIES.filter(e => e.date === currentDay).length} routines for this day have finished.`;
     } else if (live) {
       strip.classList.add("is-live");
-      mainEl.textContent = d > 0 ? `Hall C Running +${d}m Behind Schedule`
-        : d < 0 ? `Hall C Running ${Math.abs(d)}m Ahead of Schedule`
-        : "Hall C Confirmed On Schedule (±0m)";
+      mainEl.textContent = d > 0 ? `${getHallLabel()} Running +${d}m Behind Schedule`
+        : d < 0 ? `${getHallLabel()} Running ${Math.abs(d)}m Ahead of Schedule`
+        : `${getHallLabel()} Confirmed On Schedule (±0m)`;
       $("live-stage-sub").textContent = d !== 0
         ? "All upcoming warm-up, full floor & mat times adjusted automatically."
         : "All teams running on printed FINAL schedule times.";
@@ -966,7 +973,7 @@ function renderTier1MyTeams() {
       : null;
     const remMin = getRemainingMinutesToEntry(e, live);
 
-    let badgeTxt = `#${e.order} in Hall C`;
+    let badgeTxt = `#${e.order} in ${getHallLabel(e)}`;
     let badgeCls = "away-badge";
     let cardCls = "my-team-card";
     let countdownChipHtml = "";
