@@ -370,10 +370,10 @@
       <span class="brand-pill">Jersey All Stars</span>
       <span id="posted-count" class="count-pill">Loading...</span>
     </div>
-    <div id="event-title" class="event-title">2026 Encore Philly Showdown</div>
+    <div id="event-title" class="event-title">2027 Spirit Unlimited — Battle at the Boardwalk</div>
     <div class="meta-row">
       <span id="updated-at">Checking live scores...</span>
-      <a id="varsity-link" href="https://tv.varsity.com/events/16156285-2026-encore-philly-showdown/results" target="_blank" rel="noopener">Varsity TV ↗</a>
+      <a id="varsity-link" href="https://www.varsity.com/su/su-atlantic-city-grand-nationals/" target="_blank" rel="noopener">Varsity TV ↗</a>
     </div>
   </div>
 
@@ -388,7 +388,7 @@
 
   <div id="waiting-container"></div>
 
-  <div class="rev-footer">Rev v1.47 — 2026-12-13 11:20</div>
+  <div class="rev-footer">Rev v1.48 — 2026-12-14 08:05</div>
 
   <script>
     const ALL_JAS = [
@@ -429,7 +429,7 @@
           .map(el => el.dataset.cardKey)
           .filter(Boolean)
       );
-      document.getElementById("event-title").textContent = data.event_title || "2026 Encore Philly Showdown";
+      document.getElementById("event-title").textContent = data.event_title || "2027 Spirit Unlimited — Battle at the Boardwalk";
       if (data.results_url) document.getElementById("varsity-link").href = data.results_url;
       document.getElementById("updated-at").textContent = data.updated_display
         ? `Updated ${data.updated_display}`

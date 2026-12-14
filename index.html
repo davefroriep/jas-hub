@@ -10,7 +10,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <link rel="stylesheet" href="./style.css?v=1.53" />
+  <link rel="stylesheet" href="./style.css?v=1.54" />
 </head>
 <body>
   <div id="app">
@@ -31,8 +31,8 @@
     <section class="event-banner">
       <div class="event-banner-top">
         <div>
-          <div id="ev-name" class="event-name">Encore Philly Showdown (DI/DII)</div>
-          <div id="ev-venue" class="event-venue">PA Convention Center — Hall C • Dec 12–13, 2026</div>
+          <div id="ev-name" class="event-name">Spirit Unlimited — Battle at the Boardwalk</div>
+          <div id="ev-venue" class="event-venue">Boardwalk Hall — Atlantic City, NJ • Jan 23–24, 2027</div>
         </div>
         <div class="banner-right">
           <a id="btn-live-scores" class="scores-pill" href="./scores/">Scores</a>
@@ -78,8 +78,8 @@
             <span id="stage-timer" class="stage-timer" style="display:none;"></span>
             <button id="btn-go-live" class="go-live-pill" type="button" style="display:none;">● Go Live</button>
           </div>
-          <div id="live-stage-main" class="live-stage-main">Schedule Mode — No live offset active yet</div>
-          <div id="live-stage-sub" class="live-stage-sub">All 365 routines &amp; JAS coach times cached offline on your phone.</div>
+          <div id="live-stage-main" class="live-stage-main">Staged for Atlantic City</div>
+          <div id="live-stage-sub" class="live-stage-sub">Waiting on Performance Order PDF (~Jan 2–18).</div>
           <div id="stage-tag" class="stage-tag"></div>
         </div>
         <button id="btn-stage-next" class="stage-arrow" type="button" aria-label="Next team">›</button>
@@ -94,8 +94,8 @@
     <main id="view-my-hub">
       <div class="controls-row">
         <div class="day-tabs">
-          <button class="day-tab active" data-date="2026-12-12" type="button">SAT Dec 12 (Day 1)</button>
-          <button class="day-tab" data-date="2026-12-13" type="button">SUN Dec 13 (Day 2)</button>
+          <button class="day-tab active" data-date="2027-01-23" type="button">SAT Jan 23 (Day 1)</button>
+          <button class="day-tab" data-date="2027-01-24" type="button">SUN Jan 24 (Day 2)</button>
         </div>
       </div>
 
@@ -147,8 +147,8 @@
       <div class="full-sticky-top">
         <div class="controls-row" style="margin-top:0;">
           <div class="day-tabs">
-            <button class="day-tab active" data-date="2026-12-12" type="button">SAT Dec 12 <span id="sat-tab-cnt" class="tab-cnt">(215)</span></button>
-            <button class="day-tab" data-date="2026-12-13" type="button">SUN Dec 13 <span id="sun-tab-cnt" class="tab-cnt">(150)</span></button>
+            <button class="day-tab active" data-date="2027-01-23" type="button">SAT Jan 23 <span id="sat-tab-cnt" class="tab-cnt">(0)</span></button>
+            <button class="day-tab" data-date="2027-01-24" type="button">SUN Jan 24 <span id="sun-tab-cnt" class="tab-cnt">(0)</span></button>
           </div>
         </div>
 
@@ -165,7 +165,7 @@
             <button type="button" class="qf-btn" data-qfilter="rivals">🏆 JAS + Rivals</button>
             <button type="button" id="btn-jump-live" class="qf-btn live-jump" style="display:none;">🎯 Jump to Live</button>
           </div>
-          <span id="full-hall-count" class="sec-sub">215 entries</span>
+          <span id="full-hall-count" class="sec-sub">0 entries</span>
         </div>
       </div>
 
@@ -174,7 +174,7 @@
 
     <footer class="rev-footer">
       <div>Jersey All Stars (Toms River, NJ) — Strictly Unaffiliated With Other Programs</div>
-      <div style="margin-top:4px; font-weight:700; color:var(--text-muted);">Rev v1.53 — 2026-12-13 12:37 <a id="btn-pro-gear" href="./?pro=1" aria-label="Pro Controls" title="Open Pro Controls" style="color:inherit; text-decoration:none; opacity:0.35; margin-left:4px; font-size:0.78rem; vertical-align:middle;">⚙</a></div>
+      <div style="margin-top:4px; font-weight:700; color:var(--text-muted);">Rev v1.54 — 2026-12-14 08:05 <a id="btn-pro-gear" href="./?pro=1" aria-label="Pro Controls" title="Open Pro Controls" style="color:inherit; text-decoration:none; opacity:0.35; margin-left:4px; font-size:0.78rem; vertical-align:middle;">⚙</a></div>
     </footer>
   </div>
 
@@ -200,20 +200,18 @@
         <button id="btn-close-update" class="action-btn" type="button">Close</button>
       </div>
       <p id="doc-version" style="font-size:0.78rem; color:var(--text-muted); line-height:1.5; margin-bottom:6px;">
-        📄 FINAL Schedule (12/10) • JAS Arrival &amp; Awards Loaded
+        📄 Staged for Atlantic City • Schedule Pending
       </p>
       <p style="font-size:0.78rem; color:var(--text-muted); line-height:1.5;">
         Live <strong>+/- minute hall delays</strong> sync automatically and shift Warm-Up, Full Floor, and Mat times in real time.
       </p>
       <div class="doc-links">
-        <a class="doc-link" href="./downloads/Encore_Philly_Performance_Order_LATEST.pdf" target="_blank" rel="noopener">📄 <span>Performance Order (PDF)<small>Varsity FINAL • as of 12/10</small></span></a>
-        <a class="doc-link" href="./downloads/Encore_Philly_Awards_Schedule_LATEST.pdf" target="_blank" rel="noopener">🏆 <span>Awards Schedule (PDF)<small>Varsity • as of 12/10</small></span></a>
-        <a class="doc-link" href="./downloads/JAS_Spectator_Schedule_Encore_Philly.png" target="_blank" rel="noopener">📋 <span>JAS Spectator / Coach Schedule<small>Original sheet: arrival, compete, awards, dismissal</small></span></a>
+        <a class="doc-link" href="https://www.varsity.com/su/su-atlantic-city-grand-nationals/" target="_blank" rel="noopener">🌐 <span>Official Varsity Event Page<small>Spirit Unlimited Battle at the Boardwalk (Jan 23–24, 2027)</small></span></a>
         <a class="doc-link" href="./coach-sheet.html" target="_blank" rel="noopener">📋 <span>Live Team Times<small>Arrival, warm-up, mat &amp; awards (auto-updates)</small></span></a>
       </div>
     </div>
   </div>
 
-  <script type="module" src="./app.js?v=1.53"></script>
+  <script type="module" src="./app.js?v=1.54"></script>
 </body>
 </html>

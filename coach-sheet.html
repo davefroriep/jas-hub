@@ -20,13 +20,13 @@ fetch("./data/app_data.json",{cache:"no-store"}).then(r=>r.json()).then(d=>{
   document.getElementById("t").textContent="JAS Coach Sheet — "+ev.event_name;
   document.getElementById("s").textContent=ev.venue+" • "+ev.version;
   const days=[...new Set(ev.entries.filter(e=>e.is_jas).map(e=>e.date))].sort();
-  document.getElementById("out").innerHTML=days.map(day=>{
+  document.getElementById("out").innerHTML=days.length?days.map(day=>{
     const rows=ev.entries.filter(e=>e.is_jas&&e.date===day).sort((a,b)=>a.order-b.order);
     const nm=rows[0].day_name+" "+day;
     return `<h2>${nm}</h2><table><tr><th>Team</th><th>Arrive</th><th>Warm-Up</th><th>Floor</th><th>Mat</th><th>Awards</th></tr>`+
     rows.map(e=>`<tr><td class="team">${e.team}<div class="sub">#${e.order} • Pnl ${e.panel||"—"}<br>${e.division}</div></td>
     <td>${e.coach_meet_time||"TBD"}</td><td>${e.warmup_checkin}</td><td>${e.full_floor}</td>
     <td class="mat">${e.compete}</td><td>${e.awards_time||"TBD"}<div class="sub">${e.coach_checkin_notes||""}</div></td></tr>`).join("")+"</table>";
-  }).join("");
+  }).join(""):'<p class="sub" style="margin-top:14px;">Schedule not yet released — waiting on Performance Order PDF.</p>';
 }).catch(()=>{document.getElementById("s").textContent="Could not load schedule data."});
 </script></body></html>

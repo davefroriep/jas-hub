@@ -41,7 +41,9 @@ function getTodayIso() {
 let APP_DATA = null;
 let EVENT = null;
 let ENTRIES = [];
-let currentDay = getTodayIso() === "2026-12-13" ? "2026-12-13" : "2026-12-12";
+let DAY1_DATE = "2027-01-23";
+let DAY2_DATE = "2027-01-24";
+let currentDay = DAY1_DATE;
 let currentViewMode = localStorage.getItem(LS_VIEW_MODE) === "full" ? "full" : "hub";
 let currentTier = Number(localStorage.getItem(LS_TIER) || 3);
 let currentQuickFilter = "all"; // 'all' | 'jas' | 'rivals'
@@ -152,13 +154,19 @@ async function loadData() {
   APP_DATA = await resp.json();
   const evId = APP_DATA.active_event_id;
   EVENT = APP_DATA.events[evId];
-  ENTRIES = EVENT.entries;
+  ENTRIES = EVENT.entries || [];
+  DAY1_DATE = EVENT.start_date || "2027-01-23";
+  DAY2_DATE = EVENT.end_date || "2027-01-24";
+  currentDay = getTodayIso() === DAY2_DATE ? DAY2_DATE : DAY1_DATE;
 
-  const satCount = ENTRIES.filter(e => e.date === "2026-12-12").length;
-  const sunCount = ENTRIES.filter(e => e.date === "2026-12-13").length;
+  const satCount = ENTRIES.filter(e => e.date === DAY1_DATE).length;
+  const sunCount = ENTRIES.filter(e => e.date === DAY2_DATE).length;
   if ($("sat-tab-cnt")) $("sat-tab-cnt").textContent = `(${satCount})`;
   if ($("sun-tab-cnt")) $("sun-tab-cnt").textContent = `(${sunCount})`;
   if ($("ev-name")) $("ev-name").textContent = EVENT.event_name;
+  if ($("ev-venue") && EVENT.venue) {
+    $("ev-venue").textContent = EVENT.dates_display ? `${EVENT.venue} • ${EVENT.dates_display}` : EVENT.venue;
+  }
   if ($("doc-version") && EVENT.version) {
     $("doc-version").textContent = `📄 ${EVENT.version}`;
   }
@@ -408,6 +416,9 @@ function renderLiveStripCore(animDir = 0) {
       $("live-stage-sub").textContent = d !== 0
         ? "All upcoming warm-up, full floor & mat times adjusted automatically."
         : "All teams running on printed FINAL schedule times.";
+    } else if (!ENTRIES.length) {
+      mainEl.textContent = `Staged for ${EVENT.event_name}`;
+      $("live-stage-sub").textContent = "Waiting on Performance Order PDF (~Jan 2–18). Check 🗓️ Season for schedule radar.";
     } else {
       mainEl.textContent = "Running on printed FINAL schedule";
       $("live-stage-sub").textContent = `All ${ENTRIES.length} routines & JAS coach times cached offline on your phone.`;
@@ -918,7 +929,7 @@ function renderTier1MyTeams() {
   const myEntries = ENTRIES.filter(e => e.date === currentDay && e.is_jas && starredTeams.includes(e.team))
     .sort((a, b) => a.order - b.order);
 
-  $("my-teams-count").textContent = `${myEntries.length} competing ${currentDay === "2026-12-12" ? "Saturday" : "Sunday"}`;
+  $("my-teams-count").textContent = `${myEntries.length} competing ${currentDay === DAY1_DATE ? "Saturday" : "Sunday"}`;
 
   if (!starredTeams.length) {
     $("my-teams-container").innerHTML = `
@@ -928,10 +939,18 @@ function renderTier1MyTeams() {
     return;
   }
 
+  if (!ENTRIES.length) {
+    $("my-teams-container").innerHTML = `
+      <div class="my-team-card">
+        <div class="mtc-div">Schedule not yet released for <strong>${EVENT.event_name}</strong>. Once Varsity posts the Performance Order PDF, your selected teams' arrival, warm-up, and mat times will appear here automatically.</div>
+      </div>`;
+    return;
+  }
+
   if (!myEntries.length) {
     $("my-teams-container").innerHTML = `
       <div class="my-team-card">
-        <div class="mtc-div">None of your selected teams compete on this day (1-day Novice/Prep teams compete Saturday only). Tap ⚙️ My Teams or switch to SAT Dec 12.</div>
+        <div class="mtc-div">None of your selected teams compete on this day (1-day Novice/Prep teams compete Saturday only). Tap ⚙️ My Teams or switch days.</div>
       </div>`;
     return;
   }
@@ -1184,10 +1203,18 @@ function renderFullHallSection() {
     ? `${rows.length} entries`
     : `${rows.length} of ${dayEntries.length}`;
 
+  if (!ENTRIES.length) {
+    $("full-hall-container").innerHTML = `
+      <div class="my-team-card" style="text-align:center; padding:18px;">
+        <div class="mtc-div">Schedule not yet released for <strong>${EVENT.event_name}</strong> (${EVENT.dates_display || "Jan 23–24, 2027"}).</div>
+      </div>`;
+    return;
+  }
+
   if (!rows.length) {
     $("full-hall-container").innerHTML = `
       <div class="my-team-card" style="text-align:center; padding:18px;">
-        <div class="mtc-div">No routines match "<strong>${rawSearch.replace(/[<>&"]/g, "")}</strong>" on ${currentDay === "2026-12-12" ? "Saturday" : "Sunday"}.</div>
+        <div class="mtc-div">No routines match "<strong>${rawSearch.replace(/[<>&"]/g, "")}</strong>" on ${currentDay === DAY1_DATE ? "Saturday" : "Sunday"}.</div>
       </div>`;
     return;
   }
