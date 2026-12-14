@@ -1,13 +1,14 @@
-const CACHE_NAME = 'jas-hub-v1.55';
+const CACHE_NAME = 'jas-hub-v1.56';
 const CORE_ASSETS = [
   './',
   './index.html',
-  './style.css?v=1.55',
-  './app.js?v=1.55',
+  './style.css?v=1.56',
+  './app.js?v=1.56',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
-  './data/app_data.json'
+  './data/app_data.json',
+  './downloads/SU_BATB_2027_Block_Schedule.pdf'
 ];
 
 self.addEventListener('install', event => {

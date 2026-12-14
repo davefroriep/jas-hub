@@ -425,7 +425,7 @@ function renderLiveStripCore(animDir = 0) {
         : "All teams running on printed FINAL schedule times.";
     } else if (!ENTRIES.length) {
       mainEl.textContent = `Staged for ${EVENT.event_name}`;
-      $("live-stage-sub").textContent = "Waiting on Performance Order PDF (~Jan 2–18). Check 🗓️ Season for schedule radar.";
+      $("live-stage-sub").textContent = "Block Schedule loaded in ⓘ Info • Performance Order PDF drops ~Jan 2–18.";
     } else {
       mainEl.textContent = "Running on printed FINAL schedule";
       $("live-stage-sub").textContent = `All ${ENTRIES.length} routines & JAS coach times cached offline on your phone.`;
@@ -949,7 +949,7 @@ function renderTier1MyTeams() {
   if (!ENTRIES.length) {
     $("my-teams-container").innerHTML = `
       <div class="my-team-card">
-        <div class="mtc-div">Schedule not yet released for <strong>${EVENT.event_name}</strong>. Once Varsity posts the Performance Order PDF, your selected teams' arrival, warm-up, and mat times will appear here automatically.</div>
+        <div class="mtc-div">Schedule not yet released for <strong>${EVENT.event_name}</strong>. Tap <strong>ⓘ Info</strong> above for the tentative Block Schedule (Ballroom &amp; Arena) while awaiting the Performance Order PDF.</div>
       </div>`;
     return;
   }
@@ -1213,7 +1213,7 @@ function renderFullHallSection() {
   if (!ENTRIES.length) {
     $("full-hall-container").innerHTML = `
       <div class="my-team-card" style="text-align:center; padding:18px;">
-        <div class="mtc-div">Schedule not yet released for <strong>${EVENT.event_name}</strong> (${EVENT.dates_display || "Jan 23–24, 2027"}).</div>
+        <div class="mtc-div">Performance Order not yet released for <strong>${EVENT.event_name}</strong> (${EVENT.dates_display || "Jan 23–24, 2027"}). Tap <strong>ⓘ Info</strong> above for the tentative Block Schedule.</div>
       </div>`;
     return;
   }
