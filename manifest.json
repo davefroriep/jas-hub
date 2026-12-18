@@ -1,13 +1,28 @@
 {
   "name": "Jersey All Stars",
   "short_name": "JAS Hub",
-  "description": "Offline-first 2026–2027 competition schedule, division rivals, and live hall-drift tracker exclusively for Jersey All Stars (Toms River, NJ).",
+  "id": "./",
+  "description": "Offline-first 2026–2027 competition schedule, division rivals, and live multi-hall drift tracker exclusively for Jersey All Stars (Toms River, NJ).",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#070b14",
   "theme_color": "#0d9488",
   "orientation": "portrait",
+  "shortcuts": [
+    {
+      "name": "Live Scores",
+      "short_name": "Scores",
+      "url": "./scores/",
+      "icons": [{ "src": "./icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Coach Sheet",
+      "short_name": "Coach",
+      "url": "./coach-sheet.html",
+      "icons": [{ "src": "./icon-192.png", "sizes": "192x192" }]
+    }
+  ],
   "icons": [
     {
       "src": "./icon-192.png",

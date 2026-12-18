@@ -1,12 +1,14 @@
-const CACHE_NAME = 'jas-hub-v1.56';
+const CACHE_NAME = 'jas-hub-v1.57';
 const CORE_ASSETS = [
   './',
   './index.html',
-  './style.css?v=1.56',
-  './app.js?v=1.56',
+  './style.css?v=1.57',
+  './app.js?v=1.57',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
+  './coach-sheet.html',
+  './scores/index.html',
   './data/app_data.json',
   './downloads/SU_BATB_2027_Block_Schedule.pdf'
 ];
@@ -18,6 +20,7 @@ self.addEventListener('install', event => {
         CORE_ASSETS.map(asset =>
           fetch(new Request(asset, { cache: 'no-cache' }))
             .then(resp => { if (resp && resp.ok) return cache.put(asset, resp); })
+            .catch(() => {})
         )
       )
     )
@@ -34,28 +37,55 @@ self.addEventListener('activate', event => {
   self.clients.claim();
 });
 
-// Network-first (bypassing HTTP cache) with fast offline cache fallback for HTML/JS/CSS/JSON so updates show up immediately,
-// while still opening instantaneously in zero-bar arena offline conditions.
+function fetchWithTimeout(request, timeoutMs = 1800) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  return fetch(request.url, { cache: 'no-cache', signal: controller.signal })
+    .finally(() => clearTimeout(timer));
+}
+
+// Arena "lie-fi" resilient caching:
+//   - scores_data.json: network-only (RTDB is primary live feed)
+//   - app_data.json: network-first with strict 1.8s AbortController timeout -> instant cache fallback
+//   - HTML/CSS/JS/icons: Stale-While-Revalidate -> <100ms cold open even on 1-bar convention Wi-Fi
 self.addEventListener('fetch', event => {
   const url = new URL(event.request.url);
   if (event.request.method !== 'GET' || url.origin !== self.location.origin) return;
   if (url.pathname.endsWith('scores_data.json')) {
-    event.respondWith(fetch(event.request.url, { cache: 'no-store' }));
+    event.respondWith(
+      fetch(event.request.url, { cache: 'no-store' })
+        .catch(() => caches.match(event.request, { ignoreSearch: true }))
+    );
+    return;
+  }
+
+  if (url.pathname.endsWith('app_data.json')) {
+    event.respondWith(
+      fetchWithTimeout(event.request, 1800)
+        .then(resp => {
+          if (resp && resp.status === 200) {
+            const clone = resp.clone();
+            caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));
+          }
+          return resp;
+        })
+        .catch(() => caches.match(event.request, { ignoreSearch: true }))
+    );
     return;
   }
 
   event.respondWith(
-    fetch(event.request.url, { cache: 'no-cache' })
-      .then(resp => {
-        if (resp && resp.status === 200) {
-          const clone = resp.clone();
-          caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));
-        }
-        return resp;
-      })
-      .catch(() =>
-        caches.match(event.request, { ignoreSearch: true })
-          .then(r => r || (event.request.mode === 'navigate' ? caches.match('./index.html') : undefined))
-      )
+    caches.match(event.request, { ignoreSearch: true }).then(cached => {
+      const netPromise = fetchWithTimeout(event.request, 4000)
+        .then(resp => {
+          if (resp && resp.status === 200) {
+            const clone = resp.clone();
+            caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));
+          }
+          return resp;
+        })
+        .catch(() => cached || (event.request.mode === 'navigate' ? caches.match('./index.html') : undefined));
+      return cached || netPromise;
+    })
   );
 });

@@ -388,10 +388,12 @@
 
   <div id="waiting-container"></div>
 
-  <div class="rev-footer">Rev v1.48 — 2026-12-14 08:05</div>
+  <div class="rev-footer">Rev v1.57 — 2026-12-18 17:22</div>
 
   <script>
-    const ALL_JAS = [
+    const RTDB_BASE = "https://jersey-all-stars-default-rtdb.firebaseio.com";
+    let ACTIVE_EVENT_ID = null;
+    let ALL_JAS = [
       "Tiny Terrors", "Little Monsters", "Sirens", "Sinners",
       "Evil Queens", "Sea Witches", "Wicked", "Kryptonite", "White Walkers"
     ];
@@ -605,11 +607,44 @@
       syncToggleBtn();
     }
 
+    async function loadRosterMeta() {
+      try {
+        const res = await fetch("../data/app_data.json", { cache: "no-cache" });
+        if (!res.ok) return;
+        const app = await res.json();
+        ACTIVE_EVENT_ID = app.active_event_id || null;
+        const roster = (app.season && app.season.jas_roster) || [];
+        const comp = ((app.season && app.season.competitions) || []).find(c => c.event_id === ACTIVE_EVENT_ID);
+        if (roster.length) {
+          const att = String((comp && comp.teams_attending) || "All Teams").replace(/[–—]/g, "-").toLowerCase();
+          let filtered = roster;
+          if (att.includes("youth only")) filtered = roster.filter(r => r.age_group === "Youth");
+          else if (att.includes("youth") && att.includes("senior")) filtered = roster.filter(r => ["Youth","Junior","Senior","Senior/U18"].includes(r.age_group));
+          else if (att.includes("mini") && att.includes("senior")) filtered = roster.filter(r => ["Mini","Youth","Junior","Senior","Senior/U18"].includes(r.age_group));
+          else if (att.includes("junior") && att.includes("senior")) filtered = roster.filter(r => ["Junior","Senior","Senior/U18"].includes(r.age_group));
+          if (filtered.length) ALL_JAS = filtered.map(r => r.team);
+        }
+      } catch (_) {}
+    }
+
     async function loadScores() {
       try {
-        const res = await fetch(`../data/scores_data.json?t=${Date.now()}`, { cache: "no-store" });
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
+        if (!ACTIVE_EVENT_ID) await loadRosterMeta();
+        let data = null;
+        if (ACTIVE_EVENT_ID) {
+          try {
+            const rtdbRes = await fetch(`${RTDB_BASE}/jas2027_live/${ACTIVE_EVENT_ID}/scores.json`, { cache: "no-store" });
+            if (rtdbRes.ok) {
+              const j = await rtdbRes.json();
+              if (j && Array.isArray(j.divisions)) data = j;
+            }
+          } catch (_) {}
+        }
+        if (!data) {
+          const res = await fetch(`../data/scores_data.json?t=${Date.now()}`, { cache: "no-store" });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          data = await res.json();
+        }
         renderScores(data);
       } catch (err) {
         document.getElementById("teams-container").innerHTML =

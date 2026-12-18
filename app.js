@@ -52,9 +52,107 @@ let currentTier = Number(localStorage.getItem(LS_TIER) || 3);
 let currentQuickFilter = "all"; // 'all' | 'jas' | 'rivals'
 let starredTeams = JSON.parse(localStorage.getItem(LS_STARRED) || "[]");
 
-// Live State: { active, order, date, driftMin, updatedAt }
+// Live State per hall (flat depth-2 RTDB keys compatible with database.rules.json)
+let activeHall = "";
 let cloudLiveState = JSON.parse(localStorage.getItem(LS_LAST_LIVE) || "null");
+let cloudLiveByHall = {}; // { hallSlug: { active, order, date, driftMin, updatedAt } }
+let ocrStateByHall = {};  // { hallSlug: payload }
+let clipsByKey = {};      // { `${date}_${hallSlug}_${order}`: clipMeta }
 let pollTimer = null;
+
+function hallSlug(h) {
+  const s = String(h || (EVENT && EVENT.hall_label) || "hall_c")
+    .trim().toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+  return s || "hall_c";
+}
+
+function getDayHalls(dayStr = currentDay) {
+  const set = [];
+  const seen = new Set();
+  for (const e of ENTRIES) {
+    if (e.date !== dayStr || !e.hall) continue;
+    const sl = hallSlug(e.hall);
+    if (!seen.has(sl)) { seen.add(sl); set.push({ slug: sl, label: e.hall }); }
+  }
+  if (!set.length) {
+    const def = (EVENT && EVENT.hall_label) || "Hall C";
+    set.push({ slug: hallSlug(def), label: def });
+  }
+  return set;
+}
+
+function pickDefaultHall(dayStr = currentDay) {
+  const halls = getDayHalls(dayStr);
+  if (halls.length <= 1) return halls[0].slug;
+  // Auto-default to the hall of the user's first starred team on this day
+  const mine = ENTRIES.filter(e => e.date === dayStr && e.is_jas && starredTeams.includes(e.team))
+    .sort((a, b) => (parseMinutes(a.compete) ?? 9999) - (parseMinutes(b.compete) ?? 9999));
+  if (mine.length && mine[0].hall) {
+    const sl = hallSlug(mine[0].hall);
+    if (halls.some(h => h.slug === sl)) return sl;
+  }
+  return halls[0].slug;
+}
+
+function getActiveHallSlug() {
+  const halls = getDayHalls(currentDay);
+  if (!activeHall || !halls.some(h => h.slug === activeHall)) {
+    activeHall = pickDefaultHall(currentDay);
+  }
+  return activeHall;
+}
+
+function getActiveHallLabel() {
+  const sl = getActiveHallSlug();
+  const h = getDayHalls(currentDay).find(x => x.slug === sl);
+  return h ? h.label : ((EVENT && EVENT.hall_label) || "Arena");
+}
+
+function getHallEntries(dayStr = currentDay, hSlug = getActiveHallSlug()) {
+  const hasMulti = getDayHalls(dayStr).length > 1;
+  return ENTRIES.filter(e => e.date === dayStr && (!hasMulti || hallSlug(e.hall) === hSlug));
+}
+
+function getLiveForHall(hSlug = getActiveHallSlug(), dayStr = currentDay) {
+  const v = cloudLiveByHall[hSlug];
+  if (isLiveActive(v, dayStr)) return v;
+  // Fallback legacy cached state only for single-hall events
+  if (getDayHalls(dayStr).length <= 1 && isLiveActive(cloudLiveState, dayStr)) return cloudLiveState;
+  return null;
+}
+
+function getClipForEntry(e) {
+  if (!e || !e.date || !e.order) return null;
+  const k = `${e.date}_${hallSlug(e.hall)}_${e.order}`;
+  return clipsByKey[k] || null;
+}
+
+function hasBreakBetween(dateStr, hSlug, fromOrder, toOrder) {
+  if (!fromOrder || !toOrder || toOrder <= fromOrder) return false;
+  return getHallEntries(dateStr, hSlug).some(x => x.is_break && x.order > fromOrder && x.order < toOrder);
+}
+
+function renderHallSwitcher() {
+  const box = $("hall-switcher");
+  if (!box) return;
+  const halls = getDayHalls(currentDay);
+  if (halls.length <= 1) { box.style.display = "none"; return; }
+  const cur = getActiveHallSlug();
+  box.style.display = "flex";
+  box.innerHTML = halls.map(h => {
+    const lv = getLiveForHall(h.slug, currentDay);
+    const dTxt = lv && lv.driftMin ? ` ${lv.driftMin > 0 ? "+" + lv.driftMin : lv.driftMin}m` : "";
+    return `<button type="button" class="hall-pill ${h.slug === cur ? "active" : ""}" data-hall-slug="${h.slug}">${h.label}${dTxt}</button>`;
+  }).join("");
+  box.querySelectorAll(".hall-pill").forEach(btn => {
+    btn.addEventListener("click", () => {
+      activeHall = btn.dataset.hallSlug;
+      browseOrder = null;
+      renderAll();
+      if (IS_PRO) fetchOcrState();
+    });
+  });
+}
 
 const $ = id => document.getElementById(id);
 
@@ -87,8 +185,7 @@ function isLiveActive(val, dayStr) {
 }
 
 function getActiveLive() {
-  if (isLiveActive(cloudLiveState, currentDay)) return cloudLiveState;
-  return null;
+  return getLiveForHall(getActiveHallSlug(), currentDay);
 }
 
 function getAdjustedTime(schedStr, live) {
@@ -114,16 +211,16 @@ function formatAge(updatedAt) {
   return ageMin === 0 ? "just now" : `${ageMin}m ago`;
 }
 
-function countTeamsBefore(dateStr, targetOrder) {
-  return ENTRIES.filter(x => x.date === dateStr && !x.is_break && x.order < targetOrder).length;
+function countTeamsBefore(dateStr, targetOrder, hSlug = getActiveHallSlug()) {
+  return getHallEntries(dateStr, hSlug).filter(x => !x.is_break && x.order < targetOrder).length;
 }
 
-function countTeamsUntil(dateStr, liveOrder, targetOrder) {
-  return ENTRIES.filter(x => x.date === dateStr && !x.is_break && x.order > liveOrder && x.order <= targetOrder).length;
+function countTeamsUntil(dateStr, liveOrder, targetOrder, hSlug = getActiveHallSlug()) {
+  return getHallEntries(dateStr, hSlug).filter(x => !x.is_break && x.order > liveOrder && x.order <= targetOrder).length;
 }
 
-function countClockTeamsUntil(dateStr, effectiveSchedMins, targetOrder) {
-  return ENTRIES.filter(x => x.date === dateStr && !x.is_break && (parseMinutes(x.compete) ?? 0) >= effectiveSchedMins && x.order <= targetOrder).length;
+function countClockTeamsUntil(dateStr, effectiveSchedMins, targetOrder, hSlug = getActiveHallSlug()) {
+  return getHallEntries(dateStr, hSlug).filter(x => !x.is_break && (parseMinutes(x.compete) ?? 0) >= effectiveSchedMins && x.order <= targetOrder).length;
 }
 
 function getRemainingMinutesToEntry(targetEntry, live) {
@@ -246,31 +343,30 @@ function syncTierButtons() {
   $("tier-desc").textContent = TIER_DESCRIPTIONS[currentTier] || "";
 }
 
-function getEffectiveStageState(dayStr, live) {
+function getEffectiveStageState(dayStr, live, hSlug = getActiveHallSlug()) {
   const driftMin = live ? Number(live.driftMin || 0) : 0;
   const exactOrder = live && Number(live.order) > 0 ? Number(live.order) : 0;
+  const hallRowsAll = getHallEntries(dayStr, hSlug);
   if (exactOrder > 0) {
-    // A pin is a snapshot (order + drift measured at pin time). Keep it fresh by letting
-    // the clock carry it forward: clock-estimated routine, never behind the pinned one.
     let order = exactOrder;
     if (getTodayIso() === dayStr) {
       const now = new Date();
       const eff = now.getHours() * 60 + now.getMinutes() - driftMin;
-      const rows = ENTRIES.filter(e => e.date === dayStr && !e.is_break).sort((a, b) => a.order - b.order);
+      const rows = hallRowsAll.filter(e => !e.is_break).sort((a, b) => a.order - b.order);
       for (const e of rows) {
         const m = parseMinutes(e.compete);
         if (m !== null && m <= eff && e.order > order) order = e.order;
       }
     }
-    const entry = ENTRIES.find(e => e.date === dayStr && e.order === order) || null;
-    const nextEntry = ENTRIES.find(e => e.date === dayStr && !e.is_break && e.order > order) || null;
+    const entry = hallRowsAll.find(e => e.order === order) || null;
+    const nextEntry = hallRowsAll.find(e => !e.is_break && e.order > order) || null;
     return { order, entry, isExact: order === exactOrder, isBeforeStart: false, isAfterEnd: false, nextEntry, driftMin };
   }
   if (getTodayIso() === dayStr) {
     const now = new Date();
     const nowMins = now.getHours() * 60 + now.getMinutes();
     const effectiveSchedMins = nowMins - driftMin;
-    const dayEntries = ENTRIES.filter(e => e.date === dayStr).sort((a, b) => a.order - b.order);
+    const dayEntries = [...hallRowsAll].sort((a, b) => a.order - b.order);
     let cur = null;
     for (const e of dayEntries) {
       const m = parseMinutes(e.compete);
@@ -291,11 +387,11 @@ function getEffectiveStageState(dayStr, live) {
 }
 
 // ── Swipeable On-Stage Card: browse upcoming teams (+1, +2, +3…) ──
-let browseOrder = null; // absolute hall order being previewed; null = live "On Stage"
+let browseOrder = null; // hall order being previewed; null = live "On Stage"
 
 function getBrowseList() {
-  return ENTRIES
-    .filter(e => e.date === currentDay && !e.is_break)
+  return getHallEntries(currentDay, getActiveHallSlug())
+    .filter(e => !e.is_break)
     .sort((a, b) => a.order - b.order);
 }
 
@@ -361,11 +457,14 @@ function renderLiveStripCore(animDir = 0) {
   $("btn-stage-prev").disabled = !hasPrev;
   goLive.style.display = browsing ? "inline-flex" : "none";
 
-  const dayJas = ENTRIES.filter(e => e.date === currentDay && e.is_jas)
+  renderHallSwitcher();
+  const hSlug = getActiveHallSlug();
+  const hLabel = getActiveHallLabel();
+  const dayJas = getHallEntries(currentDay, hSlug).filter(e => e.is_jas)
     .sort((a, b) => a.order - b.order);
 
   const d = stage.driftMin;
-  $("live-strip-label").textContent = getHallLabel();
+  $("live-strip-label").textContent = hLabel;
   if (!live) {
     pill.textContent = "On Schedule";
   } else {
@@ -376,7 +475,7 @@ function renderLiveStripCore(animDir = 0) {
   }
 
   const shown = browsing
-    ? ENTRIES.find(e => e.date === currentDay && e.order === browseOrder)
+    ? getHallEntries(currentDay, hSlug).find(e => e.order === browseOrder)
     : stage.entry;
 
   badge.className = "stage-badge";
@@ -605,6 +704,7 @@ function updateStageTimer() {
 setInterval(() => { if (IS_PRO && APP_DATA) updateStageTimer(); }, 1000);
 
 async function pushLiveFromApp(payload, okMsg) {
+  const hSlug = getActiveHallSlug();
   const clean = {
     active: Boolean(payload.active),
     order: Math.max(0, Math.min(600, Math.round(Number(payload.order || 0)))),
@@ -614,15 +714,17 @@ async function pushLiveFromApp(payload, okMsg) {
   };
   proMsgText = "Saving…"; proMsgErr = false; renderProBar();
   try {
-    const resp = await fetch(`${RTDB_BASE}/jas2027_live/${APP_DATA.active_event_id}/hall_c.json`, {
+    const resp = await fetch(`${RTDB_BASE}/jas2027_live/${APP_DATA.active_event_id}/${hSlug}.json`, {
       method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(clean)
     });
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const val = await resp.json();
     if (val && val.active !== false) {
+      cloudLiveByHall[hSlug] = val;
       cloudLiveState = val;
       localStorage.setItem(LS_LAST_LIVE, JSON.stringify(val));
     } else {
+      delete cloudLiveByHall[hSlug];
       cloudLiveState = null;
       localStorage.removeItem(LS_LAST_LIVE);
     }
@@ -644,7 +746,8 @@ function proNowMins() {
 // Write ground-truth "on stage right now" tap so watcher.py auto-calibrates stream delay
 function recordTruthTap(entry) {
   if (!entry || entry.is_break || getTodayIso() !== currentDay) return;
-  fetch(`${RTDB_BASE}/jas2027_live/${APP_DATA.active_event_id}/hall_c_truth.json`, {
+  const hSlug = getActiveHallSlug();
+  fetch(`${RTDB_BASE}/jas2027_live/${APP_DATA.active_event_id}/${hSlug}_truth.json`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -694,10 +797,11 @@ function renderOcrClock(o) {
 }
 
 async function writeOcrCtl(patch) {
+  const hSlug = getActiveHallSlug();
   const cur = (ocrState && ocrState.ocr && ocrState.ocr.ctl) || { push: true, delaySec: 30 };
   const next = { ...cur, ...patch };
   try {
-    await fetch(`${RTDB_BASE}/jas2027_live/${APP_DATA.active_event_id}/hall_c_ocr_ctl.json`, {
+    await fetch(`${RTDB_BASE}/jas2027_live/${APP_DATA.active_event_id}/${hSlug}_ocr_ctl.json`, {
       method: "PUT", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ date: currentDay, driftMin: 0, updatedAt: Date.now(), push: Boolean(next.push), delaySec: Number(next.delaySec) })
     });
@@ -817,15 +921,18 @@ function renderProBar() {
   const live = getActiveLive();
   const stage = getEffectiveStageState(currentDay, live);
   const browsing = browseOrder !== null;
+  const hSlug = getActiveHallSlug();
   const shown = browsing
-    ? ENTRIES.find(e => e.date === currentDay && e.order === browseOrder)
+    ? getHallEntries(currentDay, hSlug).find(e => e.order === browseOrder)
     : stage.entry;
   const name = shown ? (shown.team || shown.program) : "";
   let html = `<div class="pro-head">
-    <span>⚡ PRO CONTROLS</span>
+    <span>⚡ PRO CONTROLS • ${getActiveHallLabel()}</span>
     <span class="pro-head-actions">
-      <a class="pro-share-btn" href="https://drive.google.com/drive/folders/1g8eFJOvUDOablCZhww_gC36jLmupV8t4" target="_blank" rel="noopener" title="Open JAS Share video folder on Google Drive">🎬 Saved Streams</a>
-      <a class="pro-share-btn" href="${buildParentSmsHref()}" data-pro="sms" title="Text standard parent link via Messages">💬 Text Link</a>
+      <a class="pro-share-btn scrubber-btn" href="https://optiplex.tail985e99.ts.net/jas-clips/bid-scrubber" target="_blank" rel="noopener" title="Open Pro Bid Reveal Scrubber">🏆 Bid Scrubber</a>
+      <a class="pro-share-btn" href="https://optiplex.tail985e99.ts.net/jas-clips/" target="_blank" rel="noopener" title="Open private Tailscale clip player">📺 Clips</a>
+      <a class="pro-share-btn" href="https://drive.google.com/drive/folders/1g8eFJOvUDOablCZhww_gC36jLmupV8t4" target="_blank" rel="noopener" title="Open JAS Share video folder on Google Drive">🎬 Drive</a>
+      <a class="pro-share-btn" href="${buildParentSmsHref()}" data-pro="sms" title="Text standard parent link via Messages">💬 Text</a>
       <button class="pro-share-btn icon-only" type="button" data-pro="share" aria-label="Share or copy parent link" title="Share or copy parent link">↗</button>
     </span>
   </div>` + renderOcrCompare(stage);
@@ -963,15 +1070,22 @@ function renderTier1MyTeams() {
   }
 
   $("my-teams-container").innerHTML = myEntries.map(e => {
-    const estComp = getAdjustedTime(e.compete, live);
-    const estWu = getAdjustedTime(e.warmup_checkin, live);
-    const estFf = getAdjustedTime(e.full_floor, live);
-    const stage = getEffectiveStageState(currentDay, live);
+    const eHallSlug = hallSlug(e.hall);
+    const eLive = getLiveForHall(eHallSlug, currentDay);
+    const estComp = getAdjustedTime(e.compete, eLive);
+    const estWu = getAdjustedTime(e.warmup_checkin, eLive);
+    const estFf = getAdjustedTime(e.full_floor, eLive);
+    const stage = getEffectiveStageState(currentDay, eLive, eHallSlug);
     const liveOrder = stage.order;
     const teamsAway = (liveOrder && e.order > liveOrder)
-      ? countTeamsUntil(currentDay, liveOrder, e.order)
+      ? countTeamsUntil(currentDay, liveOrder, e.order, eHallSlug)
       : null;
-    const remMin = getRemainingMinutesToEntry(e, live);
+    const remMin = getRemainingMinutesToEntry(e, eLive);
+    const multiHall = getDayHalls(currentDay).length > 1;
+    const hallTag = multiHall && e.hall ? `<span class="hall-badge">${e.hall}</span>` : "";
+    const brkNote = (liveOrder && hasBreakBetween(currentDay, eHallSlug, liveOrder, e.order)) ? ` • ⏸ break before` : "";
+    const clip = IS_PRO ? getClipForEntry(e) : null;
+    const clipBtn = clip ? `<a class="clip-link-pill" href="${clip.mobile_url || clip.watch_url}" target="_blank" rel="noopener">🎬 Watch</a>` : "";
 
     let badgeTxt = `#${e.order} in ${getHallLabel(e)}`;
     let badgeCls = "away-badge";
@@ -1022,8 +1136,8 @@ function renderTier1MyTeams() {
       <div class="${cardCls}">
         <div class="mtc-top">
           <div>
-            <div class="mtc-name">⭐ ${e.team}</div>
-            <div class="mtc-div">${e.division} • #${e.division_seq} of ${e.division_total} in Div • Panel ${e.panel} • Hall #${e.order}</div>
+            <div class="mtc-name">⭐ ${e.team}${hallTag} ${clipBtn}</div>
+            <div class="mtc-div">${e.division} • #${e.division_seq} of ${e.division_total} in Div • Panel ${e.panel} • Hall #${e.order}${brkNote}</div>
           </div>
           <span class="${badgeCls}">${badgeTxt}</span>
         </div>
@@ -1227,14 +1341,19 @@ function renderFullHallSection() {
   }
 
   $("full-hall-container").innerHTML = rows.map(e => {
+    const eHallSlug = hallSlug(e.hall);
     if (e.is_break) {
-      return `<div id="routine-row-${e.order}" class="feed-row break-row">⏸️ #${e.order} — ${e.program} (${e.compete})</div>`;
+      return `<div id="routine-row-${eHallSlug}-${e.order}" class="feed-row break-row">⏸️ #${e.order} — ${e.program} (${e.compete})</div>`;
     }
     const isUs = e.is_jas;
     const rivalOf = !isUs ? jasDivMap.get(e.division) : null;
-    const isPast = liveOrder && e.order < liveOrder;
-    const isNow = liveOrder && e.order === liveOrder;
-    const est = getAdjustedTime(e.compete, live);
+    const eLive = getLiveForHall(eHallSlug, currentDay);
+    const eStageOrd = getEffectiveStageState(currentDay, eLive, eHallSlug).order;
+    const isPast = eStageOrd && e.order < eStageOrd;
+    const isNow = eStageOrd && e.order === eStageOrd;
+    const est = getAdjustedTime(e.compete, eLive);
+    const multiHall = getDayHalls(currentDay).length > 1;
+    const hallTag = multiHall && e.hall ? `<span class="hall-badge">${e.hall}</span>` : "";
 
     let cls = "feed-row";
     if (isUs) cls += starredTeams.includes(e.team) ? " starred-row" : " jas-row";
@@ -1250,14 +1369,14 @@ function renderFullHallSection() {
     const wuNote = e.warmup_checkin ? ` • WU ${e.warmup_checkin}` : "";
 
     return `
-      <div id="routine-row-${e.order}" class="${cls}">
+      <div id="routine-row-${eHallSlug}-${e.order}" class="${cls}">
         <div class="fr-time">
           <div class="fr-sched">${e.compete}</div>
           ${est ? `<div class="fr-est">~${est}</div>` : ""}
           <div class="fr-order">#${e.order} • Pnl ${e.panel || "—"}</div>
         </div>
         <div class="fr-body">
-          <div class="fr-title">${e.program}${e.team ? " — " + e.team : ""}</div>
+          <div class="fr-title">${e.program}${e.team ? " — " + e.team : ""}${hallTag}</div>
           <div class="fr-sub">${e.division}${wuNote} • ${e.location}</div>
           ${badge}
         </div>
@@ -1304,29 +1423,53 @@ function renderAll() {
   }
 }
 
-// ── Firebase REST Polling (Zero WebSocket Cap) ───────────────
+// ── Firebase REST Polling (Zero WebSocket Cap, Multi-Hall Flat Depth-2) ───────────────
 async function fetchOcrState() {
   if (!IS_PRO || !APP_DATA) return;
+  const hSlug = getActiveHallSlug();
   try {
-    const r = await fetch(`${RTDB_BASE}/jas2027_live/${APP_DATA.active_event_id}/hall_c_ocr.json`, { cache: "no-store" });
+    const r = await fetch(`${RTDB_BASE}/jas2027_live/${APP_DATA.active_event_id}/${hSlug}_ocr.json`, { cache: "no-store" });
     if (!IS_PRO) return;
-    ocrState = r.ok ? await r.json() : null;
+    const val = r.ok ? await r.json() : null;
+    ocrStateByHall[hSlug] = val;
+    ocrState = val;
   } catch (e) { /* keep last */ }
   if (!IS_PRO) return;
   renderProBar();
 }
 
+async function fetchClipsState() {
+  if (!IS_PRO || !APP_DATA) return;
+  try {
+    const r = await fetch(`${RTDB_BASE}/jas2027_live/${APP_DATA.active_event_id}/clips.json`, { cache: "no-store" });
+    if (r.ok) {
+      const val = await r.json();
+      if (val && val.items && typeof val.items === "object") clipsByKey = val.items;
+    }
+  } catch (_) {}
+}
+
 async function fetchLivePulse() {
   if (!APP_DATA) return;
   fetchOcrState();
+  fetchClipsState();
+  const halls = getDayHalls(currentDay);
   try {
-    const url = `${RTDB_BASE}/jas2027_live/${APP_DATA.active_event_id}/hall_c.json`;
-    const resp = await fetch(url, { cache: "no-store" });
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    const val = await resp.json();
-    if (val && val.active !== false && (val.active === true || Number(val.order) > 0 || Number(val.driftMin) !== 0)) {
-      cloudLiveState = val;
-      localStorage.setItem(LS_LAST_LIVE, JSON.stringify(val));
+    await Promise.all(halls.map(async h => {
+      const url = `${RTDB_BASE}/jas2027_live/${APP_DATA.active_event_id}/${h.slug}.json`;
+      const resp = await fetch(url, { cache: "no-store" });
+      if (!resp.ok) return;
+      const val = await resp.json();
+      if (val && val.active !== false && (val.active === true || Number(val.order) > 0 || Number(val.driftMin) !== 0)) {
+        cloudLiveByHall[h.slug] = val;
+      } else {
+        delete cloudLiveByHall[h.slug];
+      }
+    }));
+    const curVal = cloudLiveByHall[getActiveHallSlug()] || null;
+    if (curVal) {
+      cloudLiveState = curVal;
+      localStorage.setItem(LS_LAST_LIVE, JSON.stringify(curVal));
     } else {
       cloudLiveState = null;
       localStorage.removeItem(LS_LAST_LIVE);
@@ -1373,6 +1516,9 @@ const proGear = $("btn-pro-gear");
 if (proGear) {
   proGear.addEventListener("click", ev => {
     ev.preventDefault();
+    if (!IS_PRO && !HAS_PRO_ACCESS) {
+      if (!confirm("Enable Pro / Coach Controls on this device?")) return;
+    }
     setProMode(!IS_PRO, { keepUnlocked: true, scrollTop: !IS_PRO });
   });
 }
@@ -1446,7 +1592,7 @@ $("btn-jump-live").addEventListener("click", () => {
     );
     renderFullHallSection();
   }
-  const row = document.getElementById(`routine-row-${liveOrder}`);
+  const row = document.getElementById(`routine-row-${getActiveHallSlug()}-${liveOrder}`);
   if (row) row.scrollIntoView({ behavior: "smooth", block: "center" });
 });
 

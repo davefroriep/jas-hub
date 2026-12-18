@@ -1122,3 +1122,63 @@ footer.rev-footer {
 .stage-timer.long { color: #fcd34d; background: rgba(245,158,11,0.2); }
 .stage-timer small { font-size: 0.62rem; font-weight: 700; opacity: 0.8; margin-left: 4px; }
 .stage-kicker-row .go-live-pill { margin-left: 8px; }
+
+/* Multi-hall switcher + Pro Bid Scrubber & clip links (360px-safe) */
+.hall-switcher {
+  display: flex;
+  gap: 5px;
+  margin-top: 7px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+.hall-pill {
+  flex: 1 0 auto;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.hall-pill.active {
+  background: rgba(20, 184, 166, 0.22);
+  border-color: var(--teal);
+  color: #5eead4;
+}
+.hall-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 0.64rem;
+  font-weight: 800;
+  background: rgba(56, 189, 248, 0.16);
+  color: #7dd3fc;
+  margin-left: 4px;
+}
+.clip-link-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-decoration: none;
+  background: rgba(245, 158, 11, 0.2);
+  border: 1px solid rgba(245, 158, 11, 0.5);
+  color: #fcd34d;
+  white-space: nowrap;
+}
+.pro-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.pro-share-btn.scrubber-btn {
+  border-color: rgba(245, 158, 11, 0.65);
+  background: rgba(245, 158, 11, 0.2);
+  color: #fde68a;
+}
