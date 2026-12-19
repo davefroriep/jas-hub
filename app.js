@@ -102,6 +102,7 @@ let cloudLiveByHall = _cachedLive.byHall; // { hallSlug: { active, order, date, 
 let ocrStateByHall = {};  // { hallSlug: payload }
 let clipsByKey = {};      // { `${date}_${hallSlug}_${order}`: clipMeta } (Pro only)
 let publicClipsData = null; // { events: [], clips: [] } (720p only from Funnel)
+let publicClipsError = "";
 let publicClipsPromise = null;
 let pubActiveEv = null;
 let pubActiveDay = null;
@@ -1637,13 +1638,18 @@ async function ensurePublicClipsLoaded(force = false) {
       const j = await r.json();
       if (j && Array.isArray(j.clips)) {
         publicClipsData = { events: j.events || [], clips: j.clips || [] };
+        publicClipsError = "";
         updateClipsTabCount();
         return publicClipsData;
       }
-    } catch (_) {}
-    if (!publicClipsData) publicClipsData = { events: [], clips: [] };
+      throw new Error("Invalid clip index");
+    } catch (_) {
+      if (!publicClipsData) {
+        publicClipsError = "Could not load clips right now. Tap Retry (if prompted for Local Network access, tap Allow).";
+      }
+    }
     updateClipsTabCount();
-    return publicClipsData;
+    return publicClipsData || { events: [], clips: [] };
   })().finally(() => { publicClipsPromise = null; });
   return publicClipsPromise;
 }
@@ -1761,6 +1767,19 @@ function renderPublicClips() {
   const crumbs = $("clips-crumbs");
   const content = $("clips-content");
   if (!crumbs || !content) return;
+  if (publicClipsError && (!publicClipsData || !publicClipsData.clips.length)) {
+    crumbs.innerHTML = "";
+    content.innerHTML = `<div class="clips-empty"><div>${esc(publicClipsError)}</div><button type="button" class="clip-ctl-btn primary" id="btn-clips-retry" style="margin-top:10px;">↻ Retry</button></div>`;
+    const rb = $("btn-clips-retry");
+    if (rb) {
+      rb.addEventListener("click", () => {
+        publicClipsError = "";
+        content.innerHTML = `<div class="clips-empty">Loading 720p routine clips…</div>`;
+        ensurePublicClipsLoaded(true).then(() => renderPublicClips());
+      });
+    }
+    return;
+  }
   if (!publicClipsData) {
     crumbs.innerHTML = "";
     content.innerHTML = `<div class="clips-empty">Loading 720p routine clips…</div>`;
