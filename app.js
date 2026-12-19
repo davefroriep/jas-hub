@@ -776,7 +776,9 @@ function proSetOnMat(entry, suffix = "") {
 }
 
 function renderOcrClock(o) {
-  const ctl = o.ctl || { push: false, delaySec: 30 };
+  const ctl = o.ctl || { push: true, delaySec: 0, mode: "pdt_auto" };
+  const isPdtAuto = ctl.mode === "pdt_auto" || o.streamLagSec !== undefined || Boolean(o.hlsMode);
+  const offSec = Number(ctl.delaySec ?? 0);
   const p = o.push;
   let last = "no clock push yet — waits for the next team change";
   if (p) {
@@ -785,28 +787,36 @@ function renderOcrClock(o) {
       : p.status === "held" ? `HELD #${p.order}: ${p.cur >= 0 ? "+" : ""}${p.cur}m → ${p.drift >= 0 ? "+" : ""}${p.drift}m is a big jump, needs a 2nd match`
       : p.status === "off" ? `push OFF (would be ${p.drift >= 0 ? "+" : ""}${p.drift}m)` : `push ${p.status}`;
   }
+  const syncLine = isPdtAuto
+    ? `⚡ Encoder PDT auto-sync${o.streamLagSec !== undefined ? ` (stream lag ${o.streamLagSec}s auto-removed` + (o.hlsMode ? ` • ${o.hlsMode}` : "") + `)` : ""}`
+    : (o.calib ? `🎯 calibrated: banner lag ${o.calib.medianSec}s (n=${o.calib.n}, last ${o.calib.lastSec}s)` : `🎯 auto-calibrates on venue encoder timestamps`);
+  const calibNote = isPdtAuto && o.calib
+    ? `<div class="ocr-math">🎯 banner-to-mat fine-tune: ${o.calib.medianSec >= 0 ? "+" : ""}${o.calib.medianSec}s (n=${o.calib.n})</div>`
+    : "";
+  const chipLabel = isPdtAuto ? `Offset ${offSec >= 0 && offSec !== 0 ? "+" : ""}${offSec}s ✎` : `Delay ${offSec}s ✎`;
   return `<div class="ocr-clock">
     <div class="ocr-sub">⏱ ${last}</div>
     ${p && p.math ? `<div class="ocr-math">${p.math}</div>` : ""}
-    ${o.calib ? `<div class="ocr-math">🎯 calibrated: banner lag ${o.calib.medianSec}s (n=${o.calib.n}, last ${o.calib.lastSec}s)</div>` : `<div class="ocr-math">🎯 auto-calibrates when you tap 📍 On Mat Now as a team starts (using ${ctl.delaySec}s)</div>`}
+    <div class="ocr-math">${syncLine}</div>
+    ${calibNote}
     <div class="ocr-ctl">
       <button class="pro-chip ${ctl.push ? "on" : ""}" data-pro="ocrpush">${ctl.push ? "OCR drives clock: ON" : "OCR drives clock: OFF"}</button>
-      <button class="pro-chip" data-pro="ocrdelay">Delay ${ctl.delaySec}s ✎</button>
+      <button class="pro-chip" data-pro="ocrdelay">${chipLabel}</button>
     </div>
   </div>`;
 }
 
 async function writeOcrCtl(patch) {
   const hSlug = getActiveHallSlug();
-  const cur = (ocrState && ocrState.ocr && ocrState.ocr.ctl) || { push: true, delaySec: 30 };
-  const next = { ...cur, ...patch };
+  const cur = (ocrState && ocrState.ocr && ocrState.ocr.ctl) || { push: true, delaySec: 0, mode: "pdt_auto" };
+  const next = { ...cur, ...patch, mode: "pdt_auto" };
   try {
     await fetch(`${RTDB_BASE}/jas2027_live/${APP_DATA.active_event_id}/${hSlug}_ocr_ctl.json`, {
       method: "PUT", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ date: currentDay, driftMin: 0, updatedAt: Date.now(), push: Boolean(next.push), delaySec: Number(next.delaySec) })
+      body: JSON.stringify({ date: currentDay, driftMin: 0, updatedAt: Date.now(), push: Boolean(next.push), delaySec: Number(next.delaySec), mode: "pdt_auto" })
     });
     if (ocrState && ocrState.ocr) ocrState.ocr.ctl = next;
-    proMsgText = `OCR clock push ${next.push ? "ON" : "OFF"} • delay ${next.delaySec}s (watcher applies within ~10s)`;
+    proMsgText = `OCR clock push ${next.push ? "ON" : "OFF"} • offset ${next.delaySec >= 0 && next.delaySec !== 0 ? "+" : ""}${next.delaySec}s (watcher applies within ~6s)`;
     proMsgErr = false;
   } catch (e) { proMsgText = `Save failed: ${e.message}`; proMsgErr = true; }
   renderProBar();
@@ -1002,11 +1012,11 @@ function renderProBar() {
       return;
     }
     if (act === "ocrpush" || act === "ocrdelay") {
-      const cur = (ocrState && ocrState.ocr && ocrState.ocr.ctl) || { push: true, delaySec: 30 };
+      const cur = (ocrState && ocrState.ocr && ocrState.ocr.ctl) || { push: true, delaySec: 0, mode: "pdt_auto" };
       if (act === "ocrpush") writeOcrCtl({ push: !cur.push });
       else {
-        const v = prompt("Stream delay behind real life (seconds):", String(cur.delaySec));
-        if (v !== null && v.trim() !== "" && !Number.isNaN(Number(v))) writeOcrCtl({ delaySec: Math.max(0, Math.min(120, Number(v))) });
+        const v = prompt("Fine-tune banner-to-mat offset in seconds (0 = automatic encoder PDT; + if banner appears late, - if early):", String(cur.delaySec ?? 0));
+        if (v !== null && v.trim() !== "" && !Number.isNaN(Number(v))) writeOcrCtl({ delaySec: Math.max(-25, Math.min(35, Number(v))), mode: "pdt_auto" });
       }
       return;
     }
@@ -1481,19 +1491,117 @@ async function fetchLivePulse() {
   }
 }
 
+let rtdbSources = [];
+let rtdbSubKey = "";
+
+function closeRtdbStreams() {
+  for (const es of rtdbSources) {
+    try { es.close(); } catch (_) {}
+  }
+  rtdbSources = [];
+  rtdbSubKey = "";
+}
+
+function applyHallLiveValue(slug, val) {
+  if (val && val.active !== false && (val.active === true || Number(val.order) > 0 || Number(val.driftMin) !== 0)) {
+    cloudLiveByHall[slug] = val;
+  } else {
+    delete cloudLiveByHall[slug];
+  }
+  const curVal = cloudLiveByHall[getActiveHallSlug()] || null;
+  if (curVal) {
+    cloudLiveState = curVal;
+    localStorage.setItem(LS_LAST_LIVE, JSON.stringify(curVal));
+  } else {
+    cloudLiveState = null;
+    localStorage.removeItem(LS_LAST_LIVE);
+  }
+  renderAll();
+}
+
+function connectRtdbStreams() {
+  if (!APP_DATA || typeof EventSource === "undefined" || document.hidden) return;
+  const evId = APP_DATA.active_event_id;
+  const halls = getDayHalls(currentDay);
+  const activeSlug = getActiveHallSlug();
+  const key = `${evId}|${currentDay}|${halls.map(h => h.slug).join(",")}|${IS_PRO ? activeSlug : "pub"}`;
+  if (key === rtdbSubKey && rtdbSources.length > 0) return;
+  closeRtdbStreams();
+  rtdbSubKey = key;
+
+  for (const h of halls) {
+    const slug = h.slug;
+    const url = `${RTDB_BASE}/jas2027_live/${evId}/${slug}.json`;
+    try {
+      const es = new EventSource(url);
+      es.addEventListener("put", ev => {
+        try {
+          const msg = JSON.parse(ev.data);
+          if (msg && msg.path === "/") applyHallLiveValue(slug, msg.data);
+          else if (msg && msg.path && msg.data !== undefined) {
+            const k = msg.path.replace(/^\//, "");
+            const merged = { ...(cloudLiveByHall[slug] || {}), [k]: msg.data };
+            applyHallLiveValue(slug, merged);
+          }
+        } catch (_) {}
+      });
+      es.addEventListener("patch", ev => {
+        try {
+          const msg = JSON.parse(ev.data);
+          if (msg && msg.data && typeof msg.data === "object") {
+            applyHallLiveValue(slug, { ...(cloudLiveByHall[slug] || {}), ...msg.data });
+          }
+        } catch (_) {}
+      });
+      rtdbSources.push(es);
+    } catch (_) {}
+  }
+
+  if (IS_PRO && activeSlug) {
+    const ocrUrl = `${RTDB_BASE}/jas2027_live/${evId}/${activeSlug}_ocr.json`;
+    try {
+      const esOcr = new EventSource(ocrUrl);
+      esOcr.addEventListener("put", ev => {
+        try {
+          const msg = JSON.parse(ev.data);
+          if (msg && msg.path === "/") {
+            ocrStateByHall[activeSlug] = msg.data;
+            ocrState = msg.data;
+            renderProBar();
+          }
+        } catch (_) {}
+      });
+      rtdbSources.push(esOcr);
+    } catch (_) {}
+  }
+}
+
 function startLivePolling() {
   fetchLivePulse();
+  connectRtdbStreams();
   if (pollTimer) clearInterval(pollTimer);
+  // Instant updates arrive via Firebase SSE (<0.5s); 45s poll is safety fallback
   pollTimer = setInterval(() => {
-    if (!document.hidden) fetchLivePulse();
-  }, 25000);
+    if (!document.hidden) {
+      connectRtdbStreams();
+      fetchLivePulse();
+    }
+  }, 45000);
 }
 
 document.addEventListener("visibilitychange", () => {
-  if (!document.hidden && APP_DATA) fetchLivePulse();
+  if (!document.hidden && APP_DATA) {
+    fetchLivePulse();
+    connectRtdbStreams();
+  } else {
+    closeRtdbStreams();
+  }
 });
 window.addEventListener("online", () => {
-  if (APP_DATA) fetchLivePulse();
+  if (APP_DATA) {
+    fetchLivePulse();
+    connectRtdbStreams();
+  }
 });
 
 // ── UI Wire-Up ───────────────────────────────────────────────
