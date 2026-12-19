@@ -15,18 +15,30 @@ a{color:#5eead4}@media print{body{background:#fff;color:#000}td.team,.mat{color:
 <h1 id="t">JAS Coach Sheet</h1><div class="sub" id="s">Loading…</div>
 <div id="out"></div>
 <script>
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function parseMinutes(t) {
+  if (!t) return 9999;
+  const m = String(t).trim().match(/^(\d{1,2}):(\d{2})(?::\d{2})?\s*([AP]M)$/i);
+  if (!m) return 9999;
+  let hh = Number(m[1]);
+  const mm = Number(m[2]), ap = m[3].toUpperCase();
+  if (ap === "PM" && hh !== 12) hh += 12;
+  if (ap === "AM" && hh === 12) hh = 0;
+  return hh * 60 + mm;
+}
 fetch("./data/app_data.json",{cache:"no-store"}).then(r=>r.json()).then(d=>{
   const ev=d.events[d.active_event_id];
-  document.getElementById("t").textContent="JAS Coach Sheet — "+ev.event_name;
-  document.getElementById("s").textContent=ev.venue+" • "+ev.version;
-  const days=[...new Set(ev.entries.filter(e=>e.is_jas).map(e=>e.date))].sort();
+  document.getElementById("t").textContent="JAS Coach Sheet — "+(ev.event_name||"");
+  document.getElementById("s").textContent=(ev.venue||"")+" • "+(ev.version||"");
+  const days=[...new Set((ev.entries||[]).filter(e=>e.is_jas).map(e=>e.date))].sort();
   document.getElementById("out").innerHTML=days.length?days.map(day=>{
-    const rows=ev.entries.filter(e=>e.is_jas&&e.date===day).sort((a,b)=>a.order-b.order);
-    const nm=rows[0].day_name+" "+day;
-    return `<h2>${nm}</h2><table><tr><th>Team</th><th>Arrive</th><th>Warm-Up</th><th>Floor</th><th>Mat</th><th>Awards</th></tr>`+
-    rows.map(e=>`<tr><td class="team">${e.team}<div class="sub">#${e.order} • Pnl ${e.panel||"—"}<br>${e.division}</div></td>
-    <td>${e.coach_meet_time||"TBD"}</td><td>${e.warmup_checkin}</td><td>${e.full_floor}</td>
-    <td class="mat">${e.compete}</td><td>${e.awards_time||"TBD"}<div class="sub">${e.coach_checkin_notes||""}</div></td></tr>`).join("")+"</table>";
+    const rows=ev.entries.filter(e=>e.is_jas&&e.date===day).sort((a,b)=>parseMinutes(a.compete)-parseMinutes(b.compete)||a.order-b.order);
+    const multiHall=new Set(rows.map(r=>r.hall||"").filter(Boolean)).size>1;
+    const nm=(rows[0].day_name||"")+" "+day;
+    return `<h2>${esc(nm)}</h2><table><tr><th>Team</th><th>Arrive</th><th>Warm-Up</th><th>Floor</th><th>Mat</th><th>Awards</th></tr>`+
+    rows.map(e=>`<tr><td class="team">${esc(e.team)}<div class="sub">#${esc(e.order)}${multiHall&&e.hall?" • "+esc(e.hall):""} • Pnl ${esc(e.panel||"—")}<br>${esc(e.division)}</div></td>
+    <td>${esc(e.coach_meet_time||"TBD")}</td><td>${esc(e.warmup_checkin||"—")}</td><td>${esc(e.full_floor||"—")}</td>
+    <td class="mat">${esc(e.compete||"—")}</td><td>${esc(e.awards_time||"TBD")}<div class="sub">${esc(e.coach_checkin_notes||"")}</div></td></tr>`).join("")+"</table>";
   }).join(""):'<p class="sub" style="margin-top:14px;">Schedule not yet released — waiting on Performance Order PDF.</p>';
 }).catch(()=>{document.getElementById("s").textContent="Could not load schedule data."});
 </script></body></html>

@@ -19,6 +19,20 @@ if ("serviceWorker" in navigator) {
 }
 
 const RTDB_BASE = "https://jersey-all-stars-default-rtdb.firebaseio.com";
+const PUBLIC_CLIPS_BASE = "https://optiplex.tail985e99.ts.net:8443/jas-clips";
+
+// Safe localStorage + HTML escaping helpers
+function lsGet(k) { try { return localStorage.getItem(k); } catch (_) { return null; } }
+function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (_) {} }
+function lsDel(k) { try { localStorage.removeItem(k); } catch (_) {} }
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[c]));
+}
+function pubAssetUrl(rel) {
+  return `${PUBLIC_CLIPS_BASE}/${String(rel || "").replace(/^\.\//, "")}`;
+}
 
 // Local Storage Keys
 const LS_STARRED = "jas2027_starred_teams";
@@ -41,23 +55,59 @@ function getTodayIso() {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
 }
 
+function loadCachedLive() {
+  try {
+    const raw = lsGet(LS_LAST_LIVE);
+    if (!raw) return { byHall: {}, legacy: null };
+    const parsed = JSON.parse(raw);
+    if (parsed && parsed.byHall && typeof parsed.byHall === "object") {
+      return { byHall: parsed.byHall, legacy: null };
+    }
+    return { byHall: {}, legacy: parsed };
+  } catch (_) {
+    return { byHall: {}, legacy: null };
+  }
+}
+function persistLiveByHall() {
+  try {
+    if (Object.keys(cloudLiveByHall).length) {
+      lsSet(LS_LAST_LIVE, JSON.stringify({ byHall: cloudLiveByHall }));
+    } else {
+      lsDel(LS_LAST_LIVE);
+    }
+  } catch (_) {}
+}
+
 let APP_DATA = null;
 let EVENT = null;
 let ENTRIES = [];
 let DAY1_DATE = "2027-01-23";
 let DAY2_DATE = "2027-01-24";
+let EVENT_DATES = [DAY1_DATE, DAY2_DATE];
 let currentDay = DAY1_DATE;
-let currentViewMode = localStorage.getItem(LS_VIEW_MODE) === "full" ? "full" : "hub";
-let currentTier = Number(localStorage.getItem(LS_TIER) || 3);
+let currentViewMode = (() => {
+  const m = lsGet(LS_VIEW_MODE);
+  return (m === "full" || m === "clips") ? m : "hub";
+})();
+let currentTier = Number(lsGet(LS_TIER) || 3);
 let currentQuickFilter = "all"; // 'all' | 'jas' | 'rivals'
-let starredTeams = JSON.parse(localStorage.getItem(LS_STARRED) || "[]");
+let fullHallFilter = "all"; // 'all' | hallSlug
+let starredTeams = (() => { try { return JSON.parse(lsGet(LS_STARRED) || "[]"); } catch (_) { return []; } })();
 
 // Live State per hall (flat depth-2 RTDB keys compatible with database.rules.json)
+const _cachedLive = loadCachedLive();
 let activeHall = "";
-let cloudLiveState = JSON.parse(localStorage.getItem(LS_LAST_LIVE) || "null");
-let cloudLiveByHall = {}; // { hallSlug: { active, order, date, driftMin, updatedAt } }
+let cloudLiveState = _cachedLive.legacy;
+let cloudLiveByHall = _cachedLive.byHall; // { hallSlug: { active, order, date, driftMin, updatedAt } }
 let ocrStateByHall = {};  // { hallSlug: payload }
-let clipsByKey = {};      // { `${date}_${hallSlug}_${order}`: clipMeta }
+let clipsByKey = {};      // { `${date}_${hallSlug}_${order}`: clipMeta } (Pro only)
+let publicClipsData = null; // { events: [], clips: [] } (720p only from Funnel)
+let publicClipsPromise = null;
+let pubActiveEv = null;
+let pubActiveDay = null;
+let pubActiveHall = "all";
+let pubActiveKey = null;
+let pubSearch = "";
 let pollTimer = null;
 
 function hallSlug(h) {
@@ -149,6 +199,7 @@ function renderHallSwitcher() {
       activeHall = btn.dataset.hallSlug;
       browseOrder = null;
       renderAll();
+      connectRtdbStreams();
       if (IS_PRO) fetchOcrState();
     });
   });
@@ -235,7 +286,7 @@ function getRemainingMinutesToEntry(targetEntry, live) {
       return Math.max(0, estTarget - nowMins);
     }
     if (live.order > 0) {
-      const curEntry = ENTRIES.find(x => x.date === targetEntry.date && x.order === live.order);
+      const curEntry = getHallEntries(targetEntry.date, hallSlug(targetEntry.hall)).find(x => x.order === live.order);
       if (curEntry) {
         const curMin = parseMinutes(curEntry.compete);
         if (curMin !== null) return Math.max(0, targetMin - curMin);
@@ -253,6 +304,77 @@ function getHallLabel(entry) {
   return (entry && entry.hall) || (EVENT && EVENT.hall_label) || "Arena";
 }
 
+function fmtDayShort(iso) {
+  try {
+    const [y, m, d] = iso.split("-").map(Number);
+    const dt = new Date(y, m - 1, d);
+    return dt.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }).replace(",", "");
+  } catch (_) {
+    return iso;
+  }
+}
+
+function getDayName(iso) {
+  try {
+    const [y, m, d] = iso.split("-").map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString("en-US", { weekday: "long" });
+  } catch (_) {
+    return iso;
+  }
+}
+
+function renderDayTabs() {
+  const uniq = [...new Set(ENTRIES.map(e => e.date).filter(Boolean))].sort();
+  EVENT_DATES = uniq.length ? uniq : [DAY1_DATE, DAY2_DATE].filter(Boolean);
+  if (!EVENT_DATES.includes(currentDay)) {
+    const today = getTodayIso();
+    currentDay = EVENT_DATES.includes(today) ? today : EVENT_DATES[0];
+  }
+  const hubBox = document.querySelector("#view-my-hub .day-tabs");
+  const fullBox = document.querySelector("#view-full-sched .day-tabs");
+  if (hubBox) {
+    hubBox.innerHTML = EVENT_DATES.map((dt, i) =>
+      `<button class="day-tab${dt === currentDay ? " active" : ""}" data-date="${esc(dt)}" type="button">${esc(fmtDayShort(dt).toUpperCase())} (Day ${i + 1})</button>`
+    ).join("");
+  }
+  if (fullBox) {
+    fullBox.innerHTML = EVENT_DATES.map(dt => {
+      const cnt = ENTRIES.filter(e => e.date === dt).length;
+      return `<button class="day-tab${dt === currentDay ? " active" : ""}" data-date="${esc(dt)}" type="button">${esc(fmtDayShort(dt).toUpperCase())} <span class="tab-cnt">(${cnt})</span></button>`;
+    }).join("");
+  }
+  document.querySelectorAll(".day-tab").forEach(btn => {
+    btn.addEventListener("click", () => {
+      currentDay = btn.dataset.date;
+      browseOrder = null;
+      fullHallFilter = "all";
+      syncDayTabsUI();
+      renderAll();
+      connectRtdbStreams();
+    });
+  });
+}
+
+function renderInfoDocs() {
+  const box = $("doc-links");
+  if (!box || !APP_DATA || !EVENT) return;
+  const evId = APP_DATA.active_event_id;
+  const comp = ((APP_DATA.season && APP_DATA.season.competitions) || []).find(c => c.event_id === evId) || {};
+  const links = [];
+  if (evId === "2027-01-23_su_boardwalk" && !ENTRIES.length) {
+    links.push(`<a class="doc-link" href="./downloads/SU_BATB_2027_Block_Schedule.pdf" target="_blank" rel="noopener">🗓️ <span>Block Schedule (PDF)<small>Varsity Tentative • Ballroom &amp; Arena (as of 11/20)</small></span></a>`);
+  }
+  if (ENTRIES.length > 0) {
+    links.push(`<a class="doc-link" href="./downloads/Performance_Order_LATEST.pdf" target="_blank" rel="noopener">📄 <span>Performance Order (PDF)<small>${esc(EVENT.event_name || "Latest Official Schedule")}</small></span></a>`);
+    links.push(`<a class="doc-link" href="./downloads/Awards_Schedule_LATEST.pdf" target="_blank" rel="noopener">🏅 <span>Awards Schedule (PDF)<small>Official ceremony times &amp; locations</small></span></a>`);
+  }
+  if (comp.official_url) {
+    links.push(`<a class="doc-link" href="${esc(comp.official_url)}" target="_blank" rel="noopener">🌐 <span>Official Producer Page<small>${esc(comp.name || EVENT.event_name)}${comp.dates_display ? " (" + esc(comp.dates_display) + ")" : ""}</small></span></a>`);
+  }
+  links.push(`<a class="doc-link" href="./coach-sheet.html" target="_blank" rel="noopener">📋 <span>Live Team Times<small>Arrival, warm-up, mat &amp; awards (auto-updates)</small></span></a>`);
+  box.innerHTML = links.join("");
+}
+
 async function loadData() {
   const resp = await fetch("./data/app_data.json", { cache: "no-cache" });
   APP_DATA = await resp.json();
@@ -261,12 +383,11 @@ async function loadData() {
   ENTRIES = EVENT.entries || [];
   DAY1_DATE = EVENT.start_date || "2027-01-23";
   DAY2_DATE = EVENT.end_date || "2027-01-24";
-  currentDay = getTodayIso() === DAY2_DATE ? DAY2_DATE : DAY1_DATE;
+  const uniqDates = [...new Set(ENTRIES.map(e => e.date).filter(Boolean))].sort();
+  EVENT_DATES = uniqDates.length ? uniqDates : [DAY1_DATE, DAY2_DATE].filter(Boolean);
+  const today = getTodayIso();
+  currentDay = EVENT_DATES.includes(today) ? today : EVENT_DATES[0];
 
-  const satCount = ENTRIES.filter(e => e.date === DAY1_DATE).length;
-  const sunCount = ENTRIES.filter(e => e.date === DAY2_DATE).length;
-  if ($("sat-tab-cnt")) $("sat-tab-cnt").textContent = `(${satCount})`;
-  if ($("sun-tab-cnt")) $("sun-tab-cnt").textContent = `(${sunCount})`;
   if ($("ev-name")) $("ev-name").textContent = EVENT.event_name;
   if ($("ev-venue") && EVENT.venue) {
     $("ev-venue").textContent = EVENT.dates_display ? `${EVENT.venue} • ${EVENT.dates_display}` : EVENT.venue;
@@ -276,36 +397,61 @@ async function loadData() {
   }
 
   // Show team picker automatically on very first visit so parents see customization
-  if (!localStorage.getItem(LS_SETUP_DONE)) {
+  if (!lsGet(LS_SETUP_DONE)) {
     $("picker-card").style.display = "block";
-    localStorage.setItem(LS_SETUP_DONE, "1");
+    lsSet(LS_SETUP_DONE, "1");
   }
 
   renderTeamChips();
   renderSeasonModal();
+  renderDayTabs();
+  renderInfoDocs();
   syncViewModeUI();
   syncTierButtons();
   syncDayTabsUI();
   renderAll();
   startLivePolling();
+  // Preload public 720p clips index in background so tab badge & Watch buttons light up
+  ensurePublicClipsLoaded().then(() => {
+    renderAll();
+    handleClipsHash();
+  });
+  if ((location.hash || "").startsWith("#clips")) {
+    handleClipsHash();
+  }
 }
 
 function setViewMode(mode, scrollTop = true) {
-  currentViewMode = mode === "full" ? "full" : "hub";
-  localStorage.setItem(LS_VIEW_MODE, currentViewMode);
+  const next = (mode === "full" || mode === "clips") ? mode : "hub";
+  if (currentViewMode === "clips" && next !== "clips") {
+    const vid = $("clips-video");
+    if (vid) { try { vid.pause(); } catch (_) {} }
+  }
+  currentViewMode = next;
+  lsSet(LS_VIEW_MODE, currentViewMode);
   syncViewModeUI();
-  renderAll();
+  if (currentViewMode === "clips") {
+    ensurePublicClipsLoaded().then(() => renderPublicClips());
+    renderPublicClips();
+  } else {
+    renderAll();
+  }
   if (scrollTop) {
     window.scrollTo({ top: 0, behavior: "instant" });
   }
 }
 
 function syncViewModeUI() {
+  const isHub = currentViewMode === "hub";
   const isFull = currentViewMode === "full";
-  $("btn-mode-hub").classList.toggle("active", !isFull);
+  const isClips = currentViewMode === "clips";
+  $("btn-mode-hub").classList.toggle("active", isHub);
   $("btn-mode-full").classList.toggle("active", isFull);
-  $("view-my-hub").style.display = isFull ? "none" : "block";
+  if ($("btn-mode-clips")) $("btn-mode-clips").classList.toggle("active", isClips);
+  if ($("live-strip")) $("live-strip").style.display = isClips ? "none" : "block";
+  $("view-my-hub").style.display = isHub ? "block" : "none";
   $("view-full-sched").style.display = isFull ? "block" : "none";
+  if ($("view-clips")) $("view-clips").style.display = isClips ? "block" : "none";
 }
 
 function syncDayTabsUI() {
@@ -318,7 +464,7 @@ function renderTeamChips() {
   const roster = APP_DATA.season.jas_roster;
   $("team-chips").innerHTML = roster.map(r => {
     const sel = starredTeams.includes(r.team) ? "selected" : "";
-    return `<button type="button" class="team-chip ${sel}" data-team="${r.team}">${r.team}</button>`;
+    return `<button type="button" class="team-chip ${sel}" data-team="${esc(r.team)}">${esc(r.team)}</button>`;
   }).join("");
 
   document.querySelectorAll(".team-chip").forEach(btn => {
@@ -329,7 +475,7 @@ function renderTeamChips() {
       } else {
         starredTeams.push(t);
       }
-      localStorage.setItem(LS_STARRED, JSON.stringify(starredTeams));
+      lsSet(LS_STARRED, JSON.stringify(starredTeams));
       renderTeamChips();
       renderAll();
     });
@@ -503,22 +649,22 @@ function renderLiveStripCore(animDir = 0) {
   } else {
     mainEl.classList.add("msg");
     $("stage-order").textContent = "";
-    badge.textContent = getHallLabel().toUpperCase();
+    badge.textContent = getActiveHallLabel().toUpperCase();
     badge.classList.add("live");
     if (stage.isBeforeStart && stage.nextEntry) {
       if (live) strip.classList.add("is-live");
       const first = stage.nextEntry;
       const est = d !== 0 ? getAdjustedTime(first.compete, { driftMin: d }) : null;
-      mainEl.textContent = `${getHallLabel(first)} Opens Soon — #1 ${first.team || first.program}`;
+      mainEl.textContent = `${getActiveHallLabel()} Opens Soon — #1 ${first.team || first.program}`;
       $("live-stage-sub").textContent = `First routine at ${est ? `Est ${est} (Sched ${first.compete})` : first.compete} • ${first.division}`;
     } else if (stage.isAfterEnd) {
-      mainEl.textContent = `${getHallLabel()} Scheduled Routines Complete`;
-      $("live-stage-sub").textContent = `All ${ENTRIES.filter(e => e.date === currentDay).length} routines for this day have finished.`;
+      mainEl.textContent = `${getActiveHallLabel()} Scheduled Routines Complete`;
+      $("live-stage-sub").textContent = `All ${getHallEntries(currentDay, hSlug).length} routines in this hall have finished.`;
     } else if (live) {
       strip.classList.add("is-live");
-      mainEl.textContent = d > 0 ? `${getHallLabel()} Running +${d}m Behind Schedule`
-        : d < 0 ? `${getHallLabel()} Running ${Math.abs(d)}m Ahead of Schedule`
-        : `${getHallLabel()} Confirmed On Schedule (±0m)`;
+      mainEl.textContent = d > 0 ? `${getActiveHallLabel()} Running +${d}m Behind Schedule`
+        : d < 0 ? `${getActiveHallLabel()} Running ${Math.abs(d)}m Ahead of Schedule`
+        : `${getActiveHallLabel()} Confirmed On Schedule (±0m)`;
       $("live-stage-sub").textContent = d !== 0
         ? "All upcoming warm-up, full floor & mat times adjusted automatically."
         : "All teams running on printed FINAL schedule times.";
@@ -680,7 +826,7 @@ function updateStageTimer() {
   const live = getActiveLive();
   const stage = getEffectiveStageState(currentDay, live);
   const browsing = browseOrder !== null;
-  const shown = browsing ? ENTRIES.find(e => e.date === currentDay && e.order === browseOrder) : stage.entry;
+  const shown = browsing ? getHallEntries(currentDay, getActiveHallSlug()).find(e => e.order === browseOrder) : stage.entry;
   if (!shown) { el.style.display = "none"; return; }
   const off = browsing ? browseOffsetOf(stage, browseOrder) : 0;
   const o = ocrState && ocrState.ocr;
@@ -722,11 +868,11 @@ async function pushLiveFromApp(payload, okMsg) {
     if (val && val.active !== false) {
       cloudLiveByHall[hSlug] = val;
       cloudLiveState = val;
-      localStorage.setItem(LS_LAST_LIVE, JSON.stringify(val));
+      persistLiveByHall();
     } else {
       delete cloudLiveByHall[hSlug];
       cloudLiveState = null;
-      localStorage.removeItem(LS_LAST_LIVE);
+      persistLiveByHall();
     }
     browseOrder = null;
     proMsgText = okMsg; proMsgErr = false;
@@ -866,15 +1012,6 @@ function buildParentSmsHref() {
   return isIos ? `sms:&body=${body}` : `sms:?body=${body}`;
 }
 
-function syncProGearUI() {
-  const gear = $("btn-pro-gear");
-  if (!gear) return;
-  gear.title = IS_PRO ? "Exit Pro Controls" : "Open Pro Controls";
-  gear.setAttribute("href", IS_PRO ? "./?pro=0" : "./?pro=1");
-  gear.style.opacity = IS_PRO ? "0.8" : "0.35";
-  gear.style.color = IS_PRO ? "#5eead4" : "inherit";
-}
-
 function syncBrandTitleUI() {
   const title = $("brand-title");
   if (!title) return;
@@ -897,36 +1034,37 @@ function setProMode(on, { keepUnlocked = true, scrollTop = false } = {}) {
   IS_PRO = Boolean(on);
   if (IS_PRO) {
     HAS_PRO_ACCESS = true;
-    try {
-      localStorage.setItem(LS_PRO, "1");
-      localStorage.setItem(LS_PRO_UNLOCKED, "1");
-    } catch (_) {}
+    lsSet(LS_PRO, "1");
+    lsSet(LS_PRO_UNLOCKED, "1");
     proMsgText = "";
     proMsgErr = false;
     history.replaceState(null, "", "./?pro=1");
-    renderLiveStrip();
+    renderAll();
+    connectRtdbStreams();
     fetchOcrState();
+    fetchClipsState();
     if (scrollTop) window.scrollTo({ top: 0, behavior: "smooth" });
   } else {
     if (!keepUnlocked) {
       HAS_PRO_ACCESS = false;
-      try { localStorage.removeItem(LS_PRO_UNLOCKED); } catch (_) {}
+      lsDel(LS_PRO_UNLOCKED);
     }
-    try { localStorage.removeItem(LS_PRO); } catch (_) {}
+    lsDel(LS_PRO);
     ocrState = null;
+    clipsByKey = {};
     proMsgText = "";
     proMsgErr = false;
     history.replaceState(null, "", getStandardParentUrl());
-    renderLiveStrip();
+    connectRtdbStreams();
+    renderAll();
   }
 }
 
 function renderProBar() {
-  syncProGearUI();
   syncBrandTitleUI();
   const bar = $("pro-bar");
   if (!bar) return;
-  if (!IS_PRO) { bar.style.display = "none"; return; }
+  if (!IS_PRO) { bar.style.display = "none"; bar.innerHTML = ""; return; }
   bar.style.display = "block";
   const live = getActiveLive();
   const stage = getEffectiveStageState(currentDay, live);
@@ -935,9 +1073,9 @@ function renderProBar() {
   const shown = browsing
     ? getHallEntries(currentDay, hSlug).find(e => e.order === browseOrder)
     : stage.entry;
-  const name = shown ? (shown.team || shown.program) : "";
+  const name = shown ? esc(shown.team || shown.program) : "";
   let html = `<div class="pro-head">
-    <span>⚡ PRO CONTROLS • ${getActiveHallLabel()}</span>
+    <span>⚡ PRO CONTROLS • ${esc(getActiveHallLabel())}</span>
     <span class="pro-head-actions">
       <a class="pro-share-btn" href="http://192.168.1.152:8795/live-feed" target="_blank" rel="noopener" title="Open live OCR, Firebase &amp; command play-by-play">📡 Live Feed</a>
       <a class="pro-share-btn scrubber-btn" href="http://192.168.1.152:8795/bid-scrubber" target="_blank" rel="noopener" title="Open Pro Bid Reveal Scrubber">🏆 Bid Scrubber</a>
@@ -969,7 +1107,7 @@ function renderProBar() {
     const live = getActiveLive();
     const stage = getEffectiveStageState(currentDay, live);
     const shown = browseOrder !== null
-      ? ENTRIES.find(e => e.date === currentDay && e.order === browseOrder)
+      ? getHallEntries(currentDay, getActiveHallSlug()).find(e => e.order === browseOrder)
       : stage.entry;
     const act = b.dataset.pro;
     if (act === "sms") {
@@ -1049,12 +1187,25 @@ function renderProBar() {
   $("btn-go-live").addEventListener("click", goLiveStage);
 })();
 
-function renderTier1MyTeams() {
-  const live = getActiveLive();
-  const myEntries = ENTRIES.filter(e => e.date === currentDay && e.is_jas && starredTeams.includes(e.team))
-    .sort((a, b) => a.order - b.order);
+function buildClipButtonHtml(e) {
+  if (IS_PRO) {
+    const proClip = getClipForEntry(e);
+    if (proClip) {
+      return `<a class="clip-link-pill" href="${esc(proClip.watch_url || proClip.mobile_url)}" target="_blank" rel="noopener">🎬 Watch</a>`;
+    }
+  }
+  const pubClip = findPublicClipForEntry(e);
+  if (pubClip) {
+    return `<button type="button" class="clip-link-pill" data-open-clip="${esc(pubClip.key)}">🎬 Watch</button>`;
+  }
+  return "";
+}
 
-  $("my-teams-count").textContent = `${myEntries.length} competing ${currentDay === DAY1_DATE ? "Saturday" : "Sunday"}`;
+function renderTier1MyTeams() {
+  const myEntries = ENTRIES.filter(e => e.date === currentDay && e.is_jas && starredTeams.includes(e.team))
+    .sort((a, b) => (parseMinutes(a.compete) ?? 9999) - (parseMinutes(b.compete) ?? 9999) || a.order - b.order);
+
+  $("my-teams-count").textContent = `${myEntries.length} competing ${getDayName(currentDay)}`;
 
   if (!starredTeams.length) {
     $("my-teams-container").innerHTML = `
@@ -1067,7 +1218,7 @@ function renderTier1MyTeams() {
   if (!ENTRIES.length) {
     $("my-teams-container").innerHTML = `
       <div class="my-team-card">
-        <div class="mtc-div">Schedule not yet released for <strong>${EVENT.event_name}</strong>. Tap <strong>ⓘ Info</strong> above for the tentative Block Schedule (Ballroom &amp; Arena) while awaiting the Performance Order PDF.</div>
+        <div class="mtc-div">Schedule not yet released for <strong>${esc(EVENT.event_name)}</strong>. Tap <strong>ⓘ Info</strong> above for the tentative Block Schedule (Ballroom &amp; Arena) while awaiting the Performance Order PDF.</div>
       </div>`;
     return;
   }
@@ -1093,12 +1244,11 @@ function renderTier1MyTeams() {
       : null;
     const remMin = getRemainingMinutesToEntry(e, eLive);
     const multiHall = getDayHalls(currentDay).length > 1;
-    const hallTag = multiHall && e.hall ? `<span class="hall-badge">${e.hall}</span>` : "";
+    const hallTag = multiHall && e.hall ? `<span class="hall-badge">${esc(e.hall)}</span>` : "";
     const brkNote = (liveOrder && hasBreakBetween(currentDay, eHallSlug, liveOrder, e.order)) ? ` • ⏸ break before` : "";
-    const clip = IS_PRO ? getClipForEntry(e) : null;
-    const clipBtn = clip ? `<a class="clip-link-pill" href="${clip.mobile_url || clip.watch_url}" target="_blank" rel="noopener">🎬 Watch</a>` : "";
+    const clipBtn = buildClipButtonHtml(e);
 
-    let badgeTxt = `#${e.order} in ${getHallLabel(e)}`;
+    let badgeTxt = `#${e.order} in ${esc(getHallLabel(e))}`;
     let badgeCls = "away-badge";
     let cardCls = "my-team-card";
     let countdownChipHtml = "";
@@ -1125,10 +1275,10 @@ function renderTier1MyTeams() {
     } else if (getTodayIso() === currentDay) {
       const now = new Date();
       const nowMins = now.getHours() * 60 + now.getMinutes();
-      const d = live ? Number(live.driftMin || 0) : 0;
+      const d = eLive ? Number(eLive.driftMin || 0) : 0;
       const targetMin = parseMinutes(e.compete);
       if (targetMin !== null && (targetMin + d) >= nowMins) {
-        const clockTeams = countClockTeamsUntil(currentDay, nowMins - d, e.order);
+        const clockTeams = countClockTeamsUntil(currentDay, nowMins - d, e.order, eHallSlug);
         if (clockTeams <= 5) badgeCls += " urgent";
         countdownChipHtml = `<span class="cd-chip ${clockTeams <= 5 ? "urgent" : "active"}">⏳ ~${clockTeams} team${clockTeams === 1 ? "" : "s"} (${formatDuration(remMin)})</span>`;
       } else if (targetMin !== null) {
@@ -1137,48 +1287,48 @@ function renderTier1MyTeams() {
         countdownChipHtml = `<span class="cd-chip done">✓ Completed</span>`;
       }
     } else {
-      const prior = countTeamsBefore(currentDay, e.order);
+      const prior = countTeamsBefore(currentDay, e.order, eHallSlug);
       countdownChipHtml = `<span class="cd-chip">⏳ ${prior === 0 ? "1st on mat" : prior + " teams prior"}</span>`;
     }
 
-    const dismissalTxt = e.coach_checkin_notes ? ` • ${e.coach_checkin_notes}` : "";
+    const dismissalTxt = e.coach_checkin_notes ? ` • ${esc(e.coach_checkin_notes)}` : "";
 
     return `
       <div class="${cardCls}">
         <div class="mtc-top">
           <div>
-            <div class="mtc-name">⭐ ${e.team}${hallTag} ${clipBtn}</div>
-            <div class="mtc-div">${e.division} • #${e.division_seq} of ${e.division_total} in Div • Panel ${e.panel} • Hall #${e.order}${brkNote}</div>
+            <div class="mtc-name">⭐ ${esc(e.team)}${hallTag} ${clipBtn}</div>
+            <div class="mtc-div">${esc(e.division)} • #${e.division_seq} of ${e.division_total} in Div • Panel ${esc(e.panel || "—")} • Hall #${e.order}${brkNote}</div>
           </div>
           <span class="${badgeCls}">${badgeTxt}</span>
         </div>
         <div class="mtc-timeline">
           <div class="tl-box">
             <div class="tl-lbl">Arrival</div>
-            <div class="tl-val" style="color:#fde68a;">${e.coach_meet_time && !e.coach_meet_time.startsWith("TBD") ? e.coach_meet_time : "TBD"}</div>
+            <div class="tl-val" style="color:#fde68a;">${e.coach_meet_time && !e.coach_meet_time.startsWith("TBD") ? esc(e.coach_meet_time) : "TBD"}</div>
           </div>
           <div class="tl-box">
             <div class="tl-lbl">Warm-Up In</div>
-            <div class="tl-val">${e.warmup_checkin}</div>
-            ${estWu ? `<div class="tl-est">~${estWu}</div>` : ""}
+            <div class="tl-val">${esc(e.warmup_checkin)}</div>
+            ${estWu ? `<div class="tl-est">~${esc(estWu)}</div>` : ""}
           </div>
           <div class="tl-box">
             <div class="tl-lbl">Full Floor</div>
-            <div class="tl-val">${e.full_floor}</div>
-            ${estFf ? `<div class="tl-est">~${estFf}</div>` : ""}
+            <div class="tl-val">${esc(e.full_floor)}</div>
+            ${estFf ? `<div class="tl-est">~${esc(estFf)}</div>` : ""}
           </div>
           <div class="tl-box highlight">
             <div class="tl-lbl">ON MAT</div>
-            <div class="tl-val">${e.compete}</div>
-            ${estComp ? `<div class="tl-est">Est ~${estComp}</div>` : ""}
+            <div class="tl-val">${esc(e.compete)}</div>
+            ${estComp ? `<div class="tl-est">Est ~${esc(estComp)}</div>` : ""}
           </div>
         </div>
         <div class="mtc-footer">
           <div class="mtc-footer-left">
-            <span><strong>${e.tp}</strong> Athletes</span>
+            <span><strong>${esc(e.tp)}</strong> Athletes</span>
             ${countdownChipHtml}
           </div>
-          <span>Awards: <strong>${e.awards_time || "TBD"}</strong>${dismissalTxt}</span>
+          <span>Awards: <strong>${esc(e.awards_time || "TBD")}</strong>${dismissalTxt}</span>
         </div>
       </div>
     `;
@@ -1192,21 +1342,25 @@ function renderTier2JasFeed() {
     return;
   }
   sec.style.display = "block";
-  const live = getActiveLive();
-  const liveOrder = getEffectiveStageState(currentDay, live).order;
+  const multiHall = getDayHalls(currentDay).length > 1;
 
   const jasRows = ENTRIES.filter(e =>
-    e.date === currentDay && (e.is_jas || (e.is_break && e.program.toUpperCase().includes("LUNCH")))
-  ).sort((a, b) => a.order - b.order);
+    e.date === currentDay && (e.is_jas || (e.is_break && (e.program || "").toUpperCase().includes("LUNCH")))
+  ).sort((a, b) => (parseMinutes(a.compete) ?? 9999) - (parseMinutes(b.compete) ?? 9999) || a.order - b.order);
 
   $("jas-feed-container").innerHTML = jasRows.map(e => {
+    const eHallSlug = hallSlug(e.hall);
+    const hallTag = multiHall && e.hall ? `<span class="hall-badge">${esc(e.hall)}</span>` : "";
     if (e.is_break) {
-      return `<div class="feed-row break-row">⏸️ #${e.order} — ${e.program} (${e.compete})</div>`;
+      return `<div class="feed-row break-row">⏸️ #${e.order} — ${esc(e.program)} (${esc(e.compete)})${hallTag}</div>`;
     }
+    const eLive = getLiveForHall(eHallSlug, currentDay);
+    const liveOrder = getEffectiveStageState(currentDay, eLive, eHallSlug).order;
     const isStarred = starredTeams.includes(e.team);
     const isPast = liveOrder && e.order < liveOrder;
     const isNow = liveOrder && e.order === liveOrder;
-    const est = getAdjustedTime(e.compete, live);
+    const est = getAdjustedTime(e.compete, eLive);
+    const clipBtn = buildClipButtonHtml(e);
 
     let cls = "feed-row " + (isStarred ? "starred-row" : "jas-row");
     if (isPast) cls += " past-row";
@@ -1214,21 +1368,21 @@ function renderTier2JasFeed() {
 
     let away = "";
     if (liveOrder && e.order > liveOrder) {
-      const tAway = countTeamsUntil(currentDay, liveOrder, e.order);
-      const rem = getRemainingMinutesToEntry(e, live);
+      const tAway = countTeamsUntil(currentDay, liveOrder, e.order, eHallSlug);
+      const rem = getRemainingMinutesToEntry(e, eLive);
       away = ` • ⏳ ${tAway === 1 ? "On Deck" : tAway + " teams"}${rem !== null ? " (~" + formatDuration(rem) + ")" : ""}`;
     }
 
     return `
       <div class="${cls}">
         <div class="fr-time">
-          <div class="fr-sched">${e.compete}</div>
-          ${est ? `<div class="fr-est">~${est}</div>` : ""}
-          <div class="fr-order">#${e.order} • Pnl ${e.panel}</div>
+          <div class="fr-sched">${esc(e.compete)}</div>
+          ${est ? `<div class="fr-est">~${esc(est)}</div>` : ""}
+          <div class="fr-order">#${e.order} • Pnl ${esc(e.panel || "—")}</div>
         </div>
         <div class="fr-body">
-          <div class="fr-title">${isStarred ? "⭐ " : ""}${e.team}</div>
-          <div class="fr-sub">${e.division} (#${e.division_seq} of ${e.division_total}) • Arr ${e.coach_meet_time || "TBD"} • WU ${e.warmup_checkin}${away}</div>
+          <div class="fr-title">${isStarred ? "⭐ " : ""}${esc(e.team)}${hallTag} ${clipBtn}</div>
+          <div class="fr-sub">${esc(e.division)} (#${e.division_seq} of ${e.division_total}) • Arr ${esc(e.coach_meet_time || "TBD")} • WU ${esc(e.warmup_checkin)}${away}</div>
         </div>
       </div>
     `;
@@ -1242,27 +1396,30 @@ function renderRivalsSection() {
     return;
   }
   sec.style.display = "block";
-  const live = getActiveLive();
-  const liveOrder = getEffectiveStageState(currentDay, live).order;
+  const multiHall = getDayHalls(currentDay).length > 1;
 
   const targetJasEntries = ENTRIES.filter(e =>
     e.date === currentDay &&
     e.is_jas &&
     (currentTier === 4 || starredTeams.includes(e.team))
-  ).sort((a, b) => a.order - b.order);
+  ).sort((a, b) => (parseMinutes(a.compete) ?? 9999) - (parseMinutes(b.compete) ?? 9999) || a.order - b.order);
 
   $("rivals-hdr-title").textContent = currentTier === 3 ? "🏆 My Division Rivals" : "🏆 All JAS Divisions & Rivals";
   $("rivals-hdr-sub").textContent = `${targetJasEntries.length} division${targetJasEntries.length === 1 ? "" : "s"}`;
 
   $("rivals-container").innerHTML = targetJasEntries.map(jas => {
     const divTeams = ENTRIES.filter(e => e.date === currentDay && e.division === jas.division)
-      .sort((a, b) => a.order - b.order);
+      .sort((a, b) => (parseMinutes(a.compete) ?? 9999) - (parseMinutes(b.compete) ?? 9999) || a.order - b.order);
 
     const rowsHtml = divTeams.map(t => {
+      const tHallSlug = hallSlug(t.hall);
+      const tLive = getLiveForHall(tHallSlug, currentDay);
+      const tStageOrd = getEffectiveStageState(currentDay, tLive, tHallSlug).order;
       const isUs = t.is_jas;
-      const isPast = liveOrder && t.order < liveOrder;
-      const isNow = liveOrder && t.order === liveOrder;
-      const est = getAdjustedTime(t.compete, live);
+      const isPast = tStageOrd && t.order < tStageOrd;
+      const isNow = tStageOrd && t.order === tStageOrd;
+      const est = getAdjustedTime(t.compete, tLive);
+      const hallTag = multiHall && t.hall ? `<span class="hall-badge">${esc(t.hall)}</span>` : "";
 
       let cls = "feed-row " + (isUs ? "starred-row" : "rival-row");
       if (isPast) cls += " past-row";
@@ -1271,13 +1428,13 @@ function renderRivalsSection() {
       return `
         <div class="${cls}" style="border-radius:0; border-left-width:4px; border-right:none; border-top:none;">
           <div class="fr-time">
-            <div class="fr-sched">${t.compete}</div>
-            ${est ? `<div class="fr-est">~${est}</div>` : ""}
+            <div class="fr-sched">${esc(t.compete)}</div>
+            ${est ? `<div class="fr-est">~${esc(est)}</div>` : ""}
             <div class="fr-order">#${t.order}</div>
           </div>
           <div class="fr-body">
-            <div class="fr-title">${isUs ? "⭐ " : ""}${t.program}${t.team ? " — " + t.team : ""}</div>
-            <div class="fr-sub">Div #${t.division_seq}/${t.division_total} • ${t.location} • ${t.tp || "—"} athletes</div>
+            <div class="fr-title">${isUs ? "⭐ " : ""}${esc(t.program)}${t.team ? " — " + esc(t.team) : ""}${hallTag}</div>
+            <div class="fr-sub">Div #${t.division_seq}/${t.division_total} • ${esc(t.location)} • ${esc(t.tp || "—")} athletes</div>
           </div>
         </div>
       `;
@@ -1286,8 +1443,8 @@ function renderRivalsSection() {
     return `
       <div class="div-card">
         <div class="div-card-hdr">
-          <div class="div-card-title">${jas.team} — ${jas.division}</div>
-          <div class="div-card-meta">${divTeams.length} Team${divTeams.length === 1 ? " (Unopposed)" : "s"} • Panel ${jas.panel}</div>
+          <div class="div-card-title">${esc(jas.team)} — ${esc(jas.division)}</div>
+          <div class="div-card-meta">${divTeams.length} Team${divTeams.length === 1 ? " (Unopposed)" : "s"} • Panel ${esc(jas.panel || "—")}</div>
         </div>
         <div>${rowsHtml}</div>
       </div>
@@ -1295,9 +1452,33 @@ function renderRivalsSection() {
   }).join("");
 }
 
+function renderFullHallFilter() {
+  const box = $("full-hall-filter");
+  if (!box) return;
+  const halls = getDayHalls(currentDay);
+  if (halls.length <= 1) {
+    fullHallFilter = "all";
+    box.style.display = "none";
+    return;
+  }
+  if (fullHallFilter !== "all" && !halls.some(h => h.slug === fullHallFilter)) {
+    fullHallFilter = "all";
+  }
+  box.style.display = "flex";
+  box.innerHTML = `<button type="button" class="hall-pill ${fullHallFilter === "all" ? "active" : ""}" data-full-hall="all">All Halls</button>` +
+    halls.map(h => `<button type="button" class="hall-pill ${fullHallFilter === h.slug ? "active" : ""}" data-full-hall="${esc(h.slug)}">${esc(h.label)}</button>`).join("");
+  box.querySelectorAll("[data-full-hall]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      fullHallFilter = btn.dataset.fullHall;
+      renderFullHallSection();
+    });
+  });
+}
+
 function renderFullHallSection() {
   if (currentViewMode !== "full") return;
 
+  renderFullHallFilter();
   const live = getActiveLive();
   const liveOrder = getEffectiveStageState(currentDay, live).order;
   const rawSearch = $("hall-search").value || "";
@@ -1311,6 +1492,9 @@ function renderFullHallSection() {
   const dayEntries = ENTRIES.filter(e => e.date === currentDay);
   let rows = dayEntries;
 
+  if (fullHallFilter !== "all") {
+    rows = rows.filter(e => hallSlug(e.hall) === fullHallFilter);
+  }
   if (currentQuickFilter === "jas") {
     rows = rows.filter(e => e.is_jas);
   } else if (currentQuickFilter === "rivals") {
@@ -1325,11 +1509,18 @@ function renderFullHallSection() {
       (e.program && e.program.toLowerCase().includes(q)) ||
       (e.team && e.team.toLowerCase().includes(q)) ||
       (e.division && e.division.toLowerCase().includes(q)) ||
+      (e.hall && e.hall.toLowerCase().includes(q)) ||
       (e.location && e.location.toLowerCase().includes(q)) ||
       (e.compete && e.compete.toLowerCase().includes(q)) ||
       (e.panel && ("panel " + e.panel.toLowerCase()).includes(q))
     );
   }
+
+  rows = [...rows].sort((a, b) =>
+    fullHallFilter === "all" && getDayHalls(currentDay).length > 1
+      ? ((parseMinutes(a.compete) ?? 9999) - (parseMinutes(b.compete) ?? 9999) || a.order - b.order)
+      : (a.order - b.order)
+  );
 
   $("full-hall-count").textContent = rows.length === dayEntries.length
     ? `${rows.length} entries`
@@ -1338,7 +1529,7 @@ function renderFullHallSection() {
   if (!ENTRIES.length) {
     $("full-hall-container").innerHTML = `
       <div class="my-team-card" style="text-align:center; padding:18px;">
-        <div class="mtc-div">Performance Order not yet released for <strong>${EVENT.event_name}</strong> (${EVENT.dates_display || "Jan 23–24, 2027"}). Tap <strong>ⓘ Info</strong> above for the tentative Block Schedule.</div>
+        <div class="mtc-div">Performance Order not yet released for <strong>${esc(EVENT.event_name)}</strong> (${esc(EVENT.dates_display || "TBD")}). Tap <strong>ⓘ Info</strong> above for the tentative Block Schedule.</div>
       </div>`;
     return;
   }
@@ -1346,15 +1537,17 @@ function renderFullHallSection() {
   if (!rows.length) {
     $("full-hall-container").innerHTML = `
       <div class="my-team-card" style="text-align:center; padding:18px;">
-        <div class="mtc-div">No routines match "<strong>${rawSearch.replace(/[<>&"]/g, "")}</strong>" on ${currentDay === DAY1_DATE ? "Saturday" : "Sunday"}.</div>
+        <div class="mtc-div">No routines match "<strong>${esc(rawSearch)}</strong>" on ${esc(getDayName(currentDay))}.</div>
       </div>`;
     return;
   }
 
+  const multiHall = getDayHalls(currentDay).length > 1;
   $("full-hall-container").innerHTML = rows.map(e => {
     const eHallSlug = hallSlug(e.hall);
+    const hallTag = multiHall && e.hall ? `<span class="hall-badge">${esc(e.hall)}</span>` : "";
     if (e.is_break) {
-      return `<div id="routine-row-${eHallSlug}-${e.order}" class="feed-row break-row">⏸️ #${e.order} — ${e.program} (${e.compete})</div>`;
+      return `<div id="routine-row-${esc(eHallSlug)}-${e.order}" class="feed-row break-row">⏸️ #${e.order} — ${esc(e.program)} (${esc(e.compete)})${hallTag}</div>`;
     }
     const isUs = e.is_jas;
     const rivalOf = !isUs ? jasDivMap.get(e.division) : null;
@@ -1363,8 +1556,6 @@ function renderFullHallSection() {
     const isPast = eStageOrd && e.order < eStageOrd;
     const isNow = eStageOrd && e.order === eStageOrd;
     const est = getAdjustedTime(e.compete, eLive);
-    const multiHall = getDayHalls(currentDay).length > 1;
-    const hallTag = multiHall && e.hall ? `<span class="hall-badge">${e.hall}</span>` : "";
 
     let cls = "feed-row";
     if (isUs) cls += starredTeams.includes(e.team) ? " starred-row" : " jas-row";
@@ -1375,20 +1566,20 @@ function renderFullHallSection() {
     let badge = "";
     if (isNow) badge += `<span class="tag-badge" style="background:rgba(34,197,94,0.22); color:#86efac; margin-right:4px;">🔥 ON MAT</span>`;
     if (isUs) badge += `<span class="tag-badge tag-jas">★ JAS TOMS RIVER</span>`;
-    else if (rivalOf) badge += `<span class="tag-badge tag-rival">🏆 ${rivalOf} Rival</span>`;
+    else if (rivalOf) badge += `<span class="tag-badge tag-rival">🏆 ${esc(rivalOf)} Rival</span>`;
 
-    const wuNote = e.warmup_checkin ? ` • WU ${e.warmup_checkin}` : "";
+    const wuNote = e.warmup_checkin ? ` • WU ${esc(e.warmup_checkin)}` : "";
 
     return `
-      <div id="routine-row-${eHallSlug}-${e.order}" class="${cls}">
+      <div id="routine-row-${esc(eHallSlug)}-${e.order}" class="${cls}">
         <div class="fr-time">
-          <div class="fr-sched">${e.compete}</div>
-          ${est ? `<div class="fr-est">~${est}</div>` : ""}
-          <div class="fr-order">#${e.order} • Pnl ${e.panel || "—"}</div>
+          <div class="fr-sched">${esc(e.compete)}</div>
+          ${est ? `<div class="fr-est">~${esc(est)}</div>` : ""}
+          <div class="fr-order">#${e.order} • Pnl ${esc(e.panel || "—")}</div>
         </div>
         <div class="fr-body">
-          <div class="fr-title">${e.program}${e.team ? " — " + e.team : ""}${hallTag}</div>
-          <div class="fr-sub">${e.division}${wuNote} • ${e.location}</div>
+          <div class="fr-title">${esc(e.program)}${e.team ? " — " + esc(e.team) : ""}${hallTag}</div>
+          <div class="fr-sub">${esc(e.division)}${wuNote} • ${esc(e.location)}</div>
           ${badge}
         </div>
       </div>
@@ -1402,28 +1593,297 @@ function renderSeasonModal() {
     const activeBadge = c.event_id === APP_DATA.active_event_id
       ? `<span class="tag-badge tag-jas" style="margin-left:6px;">ACTIVE SCHEDULE LOADED</span>`
       : "";
-    const scopeBadge = `<span style="color:#5eead4; font-weight:700;">${c.teams_attending}</span>`;
+    const scopeBadge = `<span style="color:#5eead4; font-weight:700;">${esc(c.teams_attending)}</span>`;
     const linkHtml = c.official_url
-      ? `<a href="${c.official_url}" target="_blank" rel="noopener" class="link-btn" style="margin-left:6px;">Producer Page ↗</a>`
+      ? `<a href="${esc(c.official_url)}" target="_blank" rel="noopener" class="link-btn" style="margin-left:6px;">Producer Page ↗</a>`
       : "";
 
     return `
       <div class="season-item">
         <div style="font-size:0.86rem; font-weight:800; color:#fff;">
-          ${c.seq}. ${c.name} — <span style="color:var(--teal);">${c.dates_display}</span>${activeBadge}
+          ${esc(c.seq)}. ${esc(c.name)} — <span style="color:var(--teal);">${esc(c.dates_display)}</span>${activeBadge}
         </div>
         <div style="font-size:0.74rem; color:var(--text-muted); margin-top:2px;">
-          📍 ${c.venue_detail || c.location} • ${scopeBadge}
+          📍 ${esc(c.venue_detail || c.location)} • ${scopeBadge}
         </div>
         <div style="font-size:0.7rem; color:var(--text-dim); margin-top:3px;">
-          📡 <strong>Schedule Radar:</strong> ${c.schedule_radar || "TBD"} ${linkHtml}
+          📡 <strong>Schedule Radar:</strong> ${esc(c.schedule_radar || "TBD")} ${linkHtml}
         </div>
       </div>
     `;
   }).join("");
 }
 
+// ── Parent In-App 720p Clips Gallery (Isolated Read-Only Tailscale Funnel) ──
+function fmtClipDur(s) {
+  const n = Math.max(0, Math.round(Number(s || 0)));
+  return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`;
+}
+
+function updateClipsTabCount() {
+  const el = $("clips-tab-cnt");
+  if (!el) return;
+  const n = (publicClipsData && Array.isArray(publicClipsData.clips)) ? publicClipsData.clips.length : 0;
+  el.textContent = n > 0 ? `(${n})` : "";
+}
+
+async function ensurePublicClipsLoaded(force = false) {
+  if (publicClipsData && !force) return publicClipsData;
+  if (publicClipsPromise && !force) return publicClipsPromise;
+  publicClipsPromise = (async () => {
+    try {
+      const r = await fetch(`${PUBLIC_CLIPS_BASE}/api/clips`, { cache: "no-cache" });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const j = await r.json();
+      if (j && Array.isArray(j.clips)) {
+        publicClipsData = { events: j.events || [], clips: j.clips || [] };
+        updateClipsTabCount();
+        return publicClipsData;
+      }
+    } catch (_) {}
+    if (!publicClipsData) publicClipsData = { events: [], clips: [] };
+    updateClipsTabCount();
+    return publicClipsData;
+  })().finally(() => { publicClipsPromise = null; });
+  return publicClipsPromise;
+}
+
+function findPublicClipForEntry(e) {
+  if (!publicClipsData || !Array.isArray(publicClipsData.clips) || !e || !e.is_jas) return null;
+  const evId = APP_DATA && APP_DATA.active_event_id;
+  const wantTeam = String(e.team || "").trim().toLowerCase();
+  const wantDate = String(e.date || "").trim();
+  const wantOrd = Number(e.order || 0);
+  return publicClipsData.clips.find(c => {
+    if (evId && c.event && c.event !== evId) return false;
+    if (wantDate && !(c.day_key || "").includes(wantDate)) return false;
+    if (wantOrd && Number(c.order) === wantOrd) return true;
+    return wantTeam && String(c.team || "").trim().toLowerCase() === wantTeam;
+  }) || null;
+}
+
+function getPubEventClips() {
+  if (!publicClipsData) return [];
+  return publicClipsData.clips.filter(c => c.event === pubActiveEv);
+}
+function getPubDayClips() {
+  return getPubEventClips().filter(c => c.day_key === pubActiveDay);
+}
+function getPubVisibleClips() {
+  const q = pubSearch.trim().toLowerCase();
+  return getPubDayClips()
+    .filter(c => (pubActiveHall === "all" || (c.hall || "") === pubActiveHall) &&
+      (!q || `${c.team} ${c.division} ${c.hall || ""}`.toLowerCase().includes(q)))
+    .sort((a, b) => (a.hall || "").localeCompare(b.hall || "") || (a.order || 999) - (b.order || 999));
+}
+
+function selectPublicClip(clip, autoPlay = false) {
+  if (!clip) return;
+  pubActiveEv = clip.event;
+  pubActiveDay = clip.day_key;
+  pubActiveKey = clip.key;
+  const card = $("clips-player-card");
+  const vid = $("clips-video");
+  const msg = $("clips-share-msg");
+  if (msg) msg.style.display = "none";
+  if (!card || !vid) return;
+  card.style.display = "block";
+  vid.src = pubAssetUrl(clip.media_url);
+  vid.load();
+  if (autoPlay) vid.play().catch(() => {});
+  if ($("clips-player-title")) $("clips-player-title").textContent = `#${clip.order || "?"} ${clip.team}`;
+  if ($("clips-player-sub")) {
+    $("clips-player-sub").textContent = `${clip.division}${clip.hall ? " • " + clip.hall : ""} • ${clip.day_short}${clip.day_date ? " " + clip.day_date : ""} • ${fmtClipDur(clip.duration_s)} • ${clip.mobile_mb} MB (720p)`;
+  }
+  const dl = $("btn-clip-dl");
+  if (dl) {
+    dl.href = pubAssetUrl(clip.download_url);
+    dl.setAttribute("download", clip.file || "clip_720p.mp4");
+  }
+  const list = getPubVisibleClips();
+  const idx = list.findIndex(c => c.key === clip.key);
+  if ($("btn-clip-prev")) $("btn-clip-prev").disabled = idx <= 0;
+  if ($("btn-clip-next")) $("btn-clip-next").disabled = idx < 0 || idx >= list.length - 1;
+  renderPublicClipRows();
+}
+
+function closePublicPlayer() {
+  const vid = $("clips-video");
+  const card = $("clips-player-card");
+  const msg = $("clips-share-msg");
+  if (vid) { try { vid.pause(); vid.removeAttribute("src"); vid.load(); } catch (_) {} }
+  if (card) card.style.display = "none";
+  if (msg) msg.style.display = "none";
+  pubActiveKey = null;
+  renderPublicClipRows();
+}
+
+function stepPublicClip(delta) {
+  const list = getPubVisibleClips();
+  const idx = list.findIndex(c => c.key === pubActiveKey);
+  const nxt = list[idx + delta];
+  if (nxt) selectPublicClip(nxt, true);
+}
+
+function renderPublicClipRows() {
+  const box = $("clips-rows");
+  if (!box) return;
+  const list = getPubVisibleClips();
+  if (!list.length) {
+    box.innerHTML = `<div class="clips-empty">${pubSearch ? "No team matches that search." : "No 720p clips posted for this day yet."}</div>`;
+    return;
+  }
+  box.innerHTML = list.map(c => {
+    const isAct = c.key === pubActiveKey;
+    return `<div class="clips-row${isAct ? " active" : ""}" data-pub-key="${esc(c.key)}">
+      <div class="clips-row-left">
+        <span class="clips-ord">#${c.order || "?"}</span>
+        <div class="clips-row-info">
+          <div class="clips-row-title">${esc(c.team)}</div>
+          <div class="clips-row-sub">${esc(c.division)}${c.hall ? " • " + esc(c.hall) : ""} • ${fmtClipDur(c.duration_s)} • ${c.mobile_mb} MB</div>
+        </div>
+      </div>
+      <div class="clips-row-actions">
+        <span class="clips-play-ind">${isAct ? "● Playing" : "▶"}</span>
+        <a class="clips-dl-icon" href="${esc(pubAssetUrl(c.download_url))}" download="${esc(c.file || "clip.mp4")}" onclick="event.stopPropagation()" aria-label="Save 720p clip">⬇</a>
+      </div>
+    </div>`;
+  }).join("");
+  box.querySelectorAll(".clips-row").forEach(row => {
+    row.addEventListener("click", () => {
+      const target = publicClipsData.clips.find(x => x.key === row.dataset.pubKey);
+      if (target) selectPublicClip(target, true);
+    });
+  });
+}
+
+function renderPublicClips() {
+  const crumbs = $("clips-crumbs");
+  const content = $("clips-content");
+  if (!crumbs || !content) return;
+  if (!publicClipsData) {
+    crumbs.innerHTML = "";
+    content.innerHTML = `<div class="clips-empty">Loading 720p routine clips…</div>`;
+    return;
+  }
+  const events = publicClipsData.events || [];
+  if (!events.length) {
+    crumbs.innerHTML = "";
+    content.innerHTML = `<div class="clips-empty">No 720p clips available yet. Check back after performances air!</div>`;
+    return;
+  }
+  // Auto-open when there is only 1 competition with clips
+  if (!pubActiveEv && events.length === 1) {
+    pubActiveEv = events[0].key;
+  }
+  const evObj = events.find(e => e.key === pubActiveEv);
+  if (!pubActiveEv || !evObj) {
+    crumbs.innerHTML = `<span>Competitions (${events.length}) • 720p Phone-Friendly</span>`;
+    content.innerHTML = events.map(e => `
+      <div class="clips-ev-row" data-pub-ev="${esc(e.key)}">
+        <div>
+          <div class="clips-ev-name">${esc(e.name)}</div>
+          <div class="clips-ev-meta">${esc(e.dates)}${e.location ? " • " + esc(e.location) : ""}</div>
+        </div>
+        <span class="clips-ev-count">${e.clip_count} clip${e.clip_count === 1 ? "" : "s"}</span>
+      </div>`).join("");
+    content.querySelectorAll("[data-pub-ev]").forEach(el => {
+      el.addEventListener("click", () => {
+        pubActiveEv = el.dataset.pubEv;
+        pubActiveDay = null;
+        pubActiveHall = "all";
+        pubSearch = "";
+        renderPublicClips();
+      });
+    });
+    return;
+  }
+
+  crumbs.innerHTML = events.length > 1
+    ? `<button type="button" id="pub-crumb-back">‹ Competitions</button><span>/</span><span>${esc(evObj.name)}</span>`
+    : `<span>${esc(evObj.name)} • 720p Phone-Friendly</span>`;
+  const backBtn = $("pub-crumb-back");
+  if (backBtn) {
+    backBtn.addEventListener("click", () => {
+      pubActiveEv = null;
+      pubActiveDay = null;
+      pubActiveHall = "all";
+      pubSearch = "";
+      renderPublicClips();
+    });
+  }
+
+  const evClips = getPubEventClips();
+  const days = [...new Map(evClips.slice().sort((a, b) => a.day_num - b.day_num).map(c => [c.day_key, c])).values()];
+  if (!pubActiveDay || !days.find(d => d.day_key === pubActiveDay)) {
+    pubActiveDay = days.length ? days[0].day_key : null;
+  }
+  const halls = [...new Set(getPubDayClips().map(c => c.hall || "").filter(Boolean))].sort();
+  if (pubActiveHall !== "all" && !halls.includes(pubActiveHall)) pubActiveHall = "all";
+
+  content.innerHTML = `
+    <div class="clips-ev-title">${esc(evObj.name)} <span style="font-size:0.72rem;font-weight:700;color:var(--text-muted);">${esc(evObj.dates)}</span></div>
+    <div class="clips-day-tabs" id="pub-day-tabs">
+      ${days.map(d => {
+        const cnt = evClips.filter(c => c.day_key === d.day_key).length;
+        return `<button type="button" class="clips-pill${d.day_key === pubActiveDay ? " active" : ""}" data-pub-day="${esc(d.day_key)}">${esc(d.day_short)}${d.day_date ? " • " + esc(d.day_date) : ""} (${cnt})</button>`;
+      }).join("")}
+    </div>
+    ${halls.length > 1 ? `<div class="clips-day-tabs" id="pub-hall-tabs">
+      <button type="button" class="clips-pill${pubActiveHall === "all" ? " active" : ""}" data-pub-hall="all">All Halls</button>
+      ${halls.map(h => `<button type="button" class="clips-pill${pubActiveHall === h ? " active" : ""}" data-pub-hall="${esc(h)}">${esc(h)}</button>`).join("")}
+    </div>` : ""}
+    <input id="pub-search" class="clips-search" type="search" placeholder="Search team or division..." value="${esc(pubSearch)}" autocomplete="off" />
+    <div id="clips-rows" class="clips-list"></div>
+  `;
+  content.querySelectorAll("[data-pub-day]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      pubActiveDay = btn.dataset.pubDay;
+      pubActiveHall = "all";
+      renderPublicClips();
+    });
+  });
+  content.querySelectorAll("[data-pub-hall]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      pubActiveHall = btn.dataset.pubHall;
+      renderPublicClips();
+    });
+  });
+  const srch = $("pub-search");
+  if (srch) {
+    srch.addEventListener("input", e => {
+      pubSearch = e.target.value;
+      renderPublicClipRows();
+    });
+  }
+  renderPublicClipRows();
+}
+
+function handleClipsHash() {
+  const h = location.hash || "";
+  if (!h.startsWith("#clips")) return;
+  const rawKey = h.startsWith("#clips=") ? decodeURIComponent(h.slice("#clips=".length)) : "";
+  setViewMode("clips", false);
+  ensurePublicClipsLoaded().then(data => {
+    if (rawKey) {
+      const target = (data.clips || []).find(c => c.key === rawKey);
+      if (target) {
+        pubActiveEv = target.event;
+        pubActiveDay = target.day_key;
+        renderPublicClips();
+        selectPublicClip(target, false);
+        return;
+      }
+    }
+    renderPublicClips();
+  });
+}
+
 function renderAll() {
+  if (currentViewMode === "clips") {
+    renderPublicClips();
+    return;
+  }
   renderLiveStrip();
   if (currentViewMode === "full") {
     renderFullHallSection();
@@ -1480,11 +1940,10 @@ async function fetchLivePulse() {
     const curVal = cloudLiveByHall[getActiveHallSlug()] || null;
     if (curVal) {
       cloudLiveState = curVal;
-      localStorage.setItem(LS_LAST_LIVE, JSON.stringify(curVal));
     } else {
       cloudLiveState = null;
-      localStorage.removeItem(LS_LAST_LIVE);
     }
+    persistLiveByHall();
     renderAll();
   } catch (err) {
     /* offline fallback */
@@ -1511,11 +1970,10 @@ function applyHallLiveValue(slug, val) {
   const curVal = cloudLiveByHall[getActiveHallSlug()] || null;
   if (curVal) {
     cloudLiveState = curVal;
-    localStorage.setItem(LS_LAST_LIVE, JSON.stringify(curVal));
   } else {
     cloudLiveState = null;
-    localStorage.removeItem(LS_LAST_LIVE);
   }
+  persistLiveByHall();
   renderAll();
 }
 
@@ -1605,7 +2063,6 @@ window.addEventListener("online", () => {
 });
 
 // ── UI Wire-Up ───────────────────────────────────────────────
-syncProGearUI();
 syncBrandTitleUI();
 const brandTitle = $("brand-title");
 if (brandTitle) {
@@ -1621,18 +2078,59 @@ if (brandTitle) {
     }
   });
 }
-const proGear = $("btn-pro-gear");
-if (proGear) {
-  proGear.addEventListener("click", ev => {
-    ev.preventDefault();
-    if (!IS_PRO && !HAS_PRO_ACCESS) {
-      if (!confirm("Enable Pro / Coach Controls on this device?")) return;
-    }
-    setProMode(!IS_PRO, { keepUnlocked: true, scrollTop: !IS_PRO });
-  });
-}
 $("btn-mode-hub").addEventListener("click", () => setViewMode("hub"));
 $("btn-mode-full").addEventListener("click", () => setViewMode("full"));
+if ($("btn-mode-clips")) $("btn-mode-clips").addEventListener("click", () => setViewMode("clips"));
+
+// Clips player controls
+if ($("btn-clip-prev")) $("btn-clip-prev").addEventListener("click", () => stepPublicClip(-1));
+if ($("btn-clip-next")) $("btn-clip-next").addEventListener("click", () => stepPublicClip(1));
+if ($("btn-clip-close")) $("btn-clip-close").addEventListener("click", closePublicPlayer);
+if ($("btn-clip-share")) {
+  $("btn-clip-share").addEventListener("click", async () => {
+    if (!pubActiveKey || !publicClipsData) return;
+    const clip = publicClipsData.clips.find(c => c.key === pubActiveKey);
+    const shareUrl = `${getStandardParentUrl()}#clips=${encodeURIComponent(pubActiveKey)}`;
+    const title = clip ? `${clip.team} — Jersey All Stars` : "Jersey All Stars Clip";
+    const msg = $("clips-share-msg");
+    const showMsg = t => { if (msg) { msg.textContent = t; msg.style.display = "block"; } };
+    if (navigator.share) {
+      try {
+        await navigator.share({ title, text: `${title} (720p)`, url: shareUrl });
+        showMsg("Shared clip link!");
+        return;
+      } catch (err) {
+        if (err && err.name === "AbortError") return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      showMsg("Copied share link to clipboard!");
+    } catch (_) {
+      prompt("Copy share link:", shareUrl);
+    }
+  });
+}
+
+// Delegated click for inline 🎬 Watch buttons on schedule cards
+document.addEventListener("click", ev => {
+  const btn = ev.target.closest("[data-open-clip]");
+  if (!btn) return;
+  const key = btn.dataset.openClip;
+  if (!key) return;
+  setViewMode("clips");
+  ensurePublicClipsLoaded().then(data => {
+    const target = (data.clips || []).find(c => c.key === key);
+    if (target) {
+      pubActiveEv = target.event;
+      pubActiveDay = target.day_key;
+      renderPublicClips();
+      selectPublicClip(target, true);
+    }
+  });
+});
+
+window.addEventListener("hashchange", handleClipsHash);
 
 $("btn-teams-toggle").addEventListener("click", () => {
   const el = $("picker-card");
@@ -1643,30 +2141,21 @@ $("btn-picker-done").addEventListener("click", () => {
 });
 $("btn-select-all").addEventListener("click", () => {
   starredTeams = APP_DATA.season.jas_roster.map(r => r.team);
-  localStorage.setItem(LS_STARRED, JSON.stringify(starredTeams));
+  lsSet(LS_STARRED, JSON.stringify(starredTeams));
   renderTeamChips();
   renderAll();
 });
 $("btn-clear-teams").addEventListener("click", () => {
   starredTeams = [];
-  localStorage.setItem(LS_STARRED, JSON.stringify(starredTeams));
+  lsSet(LS_STARRED, JSON.stringify(starredTeams));
   renderTeamChips();
   renderAll();
-});
-
-document.querySelectorAll(".day-tab").forEach(btn => {
-  btn.addEventListener("click", () => {
-    currentDay = btn.dataset.date;
-    browseOrder = null;
-    syncDayTabsUI();
-    renderAll();
-  });
 });
 
 document.querySelectorAll(".tier-btn").forEach(btn => {
   btn.addEventListener("click", () => {
     currentTier = Number(btn.dataset.tier);
-    localStorage.setItem(LS_TIER, String(currentTier));
+    lsSet(LS_TIER, String(currentTier));
     syncTierButtons();
     renderAll();
   });

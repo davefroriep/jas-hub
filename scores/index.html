@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0b111e" />
   <title>Jersey All Stars — Live Scores</title>
   <link rel="icon" type="image/png" sizes="192x192" href="../icon-192.png" />
@@ -388,7 +388,7 @@
 
   <div id="waiting-container"></div>
 
-  <div class="rev-footer">Rev v1.61 — 2026-12-19 12:46</div>
+  <div class="rev-footer">Rev v1.62 — 2026-12-19 14:11</div>
 
   <script>
     const RTDB_BASE = "https://jersey-all-stars-default-rtdb.firebaseio.com";
@@ -486,7 +486,7 @@
             : `<span class="pill pill-dim">${gap.toFixed(2)} vs 1st</span>`;
           const newPill = isNew ? `<span class="pill pill-new">NEW</span>` : "";
 
-          const pdfHref = div.pdf_file
+          const pdfHref = (div.pdf_file && div.pdf_hosted !== false)
             ? `./pdfs/${encodeURIComponent(div.pdf_file)}`
             : (div.pdf_url || "");
           const primaryPdfLabel = hasFinals
@@ -495,8 +495,11 @@
           const pdfLink = pdfHref
             ? `<a class="pdf-pill" href="${esc(pdfHref)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Open ${esc(div.pdf_file || "Varsity Score Breakdown PDF")}">${primaryPdfLabel}</a>`
             : "";
-          const prelimsPdfLink = (hasFinals && div.prelims_pdf_file && div.prelims_pdf_file !== div.pdf_file)
-            ? `<a class="pdf-pill secondary" href="./pdfs/${encodeURIComponent(div.prelims_pdf_file)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Open ${esc(div.prelims_pdf_file)}">📄 Day 1 PDF ↗</a>`
+          const prelimsPdfHref = (div.prelims_pdf_file && div.pdf_hosted !== false)
+            ? `./pdfs/${encodeURIComponent(div.prelims_pdf_file)}`
+            : (div.prelims_pdf_url || "");
+          const prelimsPdfLink = (hasFinals && prelimsPdfHref && prelimsPdfHref !== pdfHref)
+            ? `<a class="pdf-pill secondary" href="${esc(prelimsPdfHref)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" title="Open ${esc(div.prelims_pdf_file || "Day 1 Prelims PDF")}">📄 Day 1 PDF ↗</a>`
             : "";
 
           const scoreLabel = isTwoDayFinal ? "TOTAL" : (hasFinals ? "FINAL" : "DAY 1");
@@ -627,11 +630,36 @@
       } catch (_) {}
     }
 
+    let scoresEs = null;
+    let scoresEsEvId = "";
+    function closeScoresStream() {
+      if (scoresEs) { try { scoresEs.close(); } catch (_) {} scoresEs = null; }
+      scoresEsEvId = "";
+    }
+    function connectScoresStream() {
+      if (!ACTIVE_EVENT_ID || typeof EventSource === "undefined" || document.hidden) return;
+      if (scoresEs && scoresEsEvId === ACTIVE_EVENT_ID) return;
+      closeScoresStream();
+      scoresEsEvId = ACTIVE_EVENT_ID;
+      try {
+        scoresEs = new EventSource(`${RTDB_BASE}/jas2027_live/${ACTIVE_EVENT_ID}/scores.json`);
+        scoresEs.addEventListener("put", ev => {
+          try {
+            const msg = JSON.parse(ev.data);
+            if (msg && msg.path === "/" && msg.data && Array.isArray(msg.data.divisions)) {
+              renderScores(msg.data);
+            }
+          } catch (_) {}
+        });
+      } catch (_) {}
+    }
+
     async function loadScores() {
       try {
         if (!ACTIVE_EVENT_ID) await loadRosterMeta();
         let data = null;
         if (ACTIVE_EVENT_ID) {
+          connectScoresStream();
           try {
             const rtdbRes = await fetch(`${RTDB_BASE}/jas2027_live/${ACTIVE_EVENT_ID}/scores.json`, { cache: "no-store" });
             if (rtdbRes.ok) {
@@ -660,9 +688,11 @@
     document.getElementById("btn-refresh").addEventListener("click", loadScores);
 
     loadScores();
-    setInterval(loadScores, 60000);
+    setInterval(() => { if (!document.hidden) loadScores(); }, 60000);
+    window.addEventListener("online", () => { connectScoresStream(); loadScores(); });
     document.addEventListener("visibilitychange", () => {
-      if (document.visibilityState === "visible") loadScores();
+      if (document.visibilityState === "visible") { connectScoresStream(); loadScores(); }
+      else closeScoresStream();
     });
   </script>
 </body>

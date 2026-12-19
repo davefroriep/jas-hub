@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0d9488" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -10,7 +10,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <link rel="stylesheet" href="./style.css?v=1.61" />
+  <link rel="stylesheet" href="./style.css?v=1.62" />
 </head>
 <body>
   <div id="app">
@@ -41,10 +41,11 @@
       </div>
     </section>
 
-    <!-- Primary Schedule Toggle: 50/50 JAS Schedule vs Full Schedule -->
-    <nav class="top-mode-bar" aria-label="Schedule View">
+    <!-- Primary Navigation Bar: JAS Schedule / Full Schedule / Clips -->
+    <nav class="top-mode-bar" aria-label="Main View">
       <button id="btn-mode-hub" class="mode-btn active" type="button">JAS Schedule</button>
       <button id="btn-mode-full" class="mode-btn" type="button">Full Schedule</button>
+      <button id="btn-mode-clips" class="mode-btn" type="button">🎬 Clips <span id="clips-tab-cnt" class="tab-cnt"></span></button>
     </nav>
 
     <!-- Sticky Multi-Kid Team Picker -->
@@ -159,6 +160,8 @@
           <button id="btn-clear-search" class="search-clear" type="button" style="display:none;" aria-label="Clear search">✕</button>
         </div>
 
+        <div id="full-hall-filter" class="hall-switcher" style="display:none;" role="tablist" aria-label="Full Schedule Hall Filter"></div>
+
         <div class="quick-filter-row">
           <div class="qf-pills">
             <button type="button" class="qf-btn active" data-qfilter="all">All</button>
@@ -173,9 +176,35 @@
       <div id="full-hall-container" class="feed-list" style="margin-top:8px;"></div>
     </section>
 
+    <!-- ================================================================ -->
+    <!-- VIEW 3: PARENT IN-APP 720p CLIPS GALLERY (NO DRIVE / NO HD)      -->
+    <!-- ================================================================ -->
+    <section id="view-clips" style="display:none;">
+      <section id="clips-player-card" class="clips-player-card" style="display:none;">
+        <div class="clips-video-wrap">
+          <video id="clips-video" controls playsinline preload="metadata"></video>
+        </div>
+        <div class="clips-player-meta">
+          <div id="clips-player-title" class="clips-player-title">Select a clip</div>
+          <div id="clips-player-sub" class="clips-player-sub"></div>
+        </div>
+        <div class="clips-player-ctl">
+          <button id="btn-clip-prev" class="clip-ctl-btn" type="button">‹ Prev</button>
+          <button id="btn-clip-next" class="clip-ctl-btn" type="button">Next ›</button>
+          <button id="btn-clip-close" class="clip-ctl-btn close-x" type="button">✕ Close</button>
+          <span class="clip-ctl-grow"></span>
+          <a id="btn-clip-dl" class="clip-ctl-btn primary" href="#" download>⬇ Save</a>
+          <button id="btn-clip-share" class="clip-ctl-btn" type="button">↗ Share</button>
+        </div>
+        <div id="clips-share-msg" class="clips-share-msg" style="display:none;"></div>
+      </section>
+      <div id="clips-crumbs" class="clips-crumbs"></div>
+      <div id="clips-content"></div>
+    </section>
+
     <footer class="rev-footer">
       <div>Jersey All Stars (Toms River, NJ) — Strictly Unaffiliated With Other Programs</div>
-      <div style="margin-top:4px; font-weight:700; color:var(--text-muted);">Rev v1.61 — 2026-12-19 12:46 <a id="btn-pro-gear" href="./?pro=1" aria-label="Pro Controls" title="Open Pro Controls" style="color:inherit; text-decoration:none; opacity:0.35; margin-left:4px; font-size:0.78rem; vertical-align:middle;">⚙</a></div>
+      <div style="margin-top:4px; font-weight:700; color:var(--text-muted);">Rev v1.62 — 2026-12-19 14:11</div>
     </footer>
   </div>
 
@@ -206,7 +235,7 @@
       <p style="font-size:0.78rem; color:var(--text-muted); line-height:1.5;">
         Live <strong>+/- minute hall delays</strong> sync automatically and shift Warm-Up, Full Floor, and Mat times in real time.
       </p>
-      <div class="doc-links">
+      <div id="doc-links" class="doc-links">
         <a class="doc-link" href="./downloads/SU_BATB_2027_Block_Schedule.pdf" target="_blank" rel="noopener">🗓️ <span>Block Schedule (PDF)<small>Varsity Tentative • Ballroom &amp; Arena (as of 11/20)</small></span></a>
         <a class="doc-link" href="https://www.varsity.com/su/su-atlantic-city-grand-nationals/" target="_blank" rel="noopener">🌐 <span>Official Varsity Event Page<small>Spirit Unlimited Battle at the Boardwalk (Jan 23–24, 2027)</small></span></a>
         <a class="doc-link" href="./coach-sheet.html" target="_blank" rel="noopener">📋 <span>Live Team Times<small>Arrival, warm-up, mat &amp; awards (auto-updates)</small></span></a>
@@ -214,6 +243,6 @@
     </div>
   </div>
 
-  <script type="module" src="./app.js?v=1.61"></script>
+  <script type="module" src="./app.js?v=1.62"></script>
 </body>
 </html>

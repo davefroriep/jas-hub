@@ -1,13 +1,14 @@
-const CACHE_NAME = 'jas-hub-v1.61';
+const CACHE_NAME = 'jas-hub-v1.62';
 const CORE_ASSETS = [
   './',
   './index.html',
-  './style.css?v=1.61',
-  './app.js?v=1.61',
+  './style.css?v=1.62',
+  './app.js?v=1.62',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
   './coach-sheet.html',
+  './scores/',
   './scores/index.html',
   './data/app_data.json',
   './downloads/SU_BATB_2027_Block_Schedule.pdf'
@@ -54,6 +55,13 @@ self.addEventListener('fetch', event => {
   if (url.pathname.endsWith('scores_data.json')) {
     event.respondWith(
       fetch(event.request.url, { cache: 'no-store' })
+        .then(resp => {
+          if (resp && resp.status === 200) {
+            const clone = resp.clone();
+            caches.open(CACHE_NAME).then(cache => cache.put(event.request, clone));
+          }
+          return resp;
+        })
         .catch(() => caches.match(event.request, { ignoreSearch: true }))
     );
     return;
