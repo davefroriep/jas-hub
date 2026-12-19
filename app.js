@@ -932,7 +932,7 @@ function renderProBar() {
       <a class="pro-share-btn" href="http://192.168.1.152:8795/live-feed" target="_blank" rel="noopener" title="Open live OCR, Firebase &amp; command play-by-play">📡 Live Feed</a>
       <a class="pro-share-btn scrubber-btn" href="http://192.168.1.152:8795/bid-scrubber" target="_blank" rel="noopener" title="Open Pro Bid Reveal Scrubber">🏆 Bid Scrubber</a>
       <a class="pro-share-btn" href="http://192.168.1.152:8795/" target="_blank" rel="noopener" title="Open private JAS clip player">📺 Clips</a>
-      <a class="pro-share-btn" href="https://drive.google.com/drive/folders/1g8eFJOvUDOablCZhww_gC36jLmupV8t4" target="_blank" rel="noopener" title="Open JAS Share video folder on Google Drive">🎬 Drive</a>
+      <a class="pro-share-btn" href="https://drive.google.com/drive/folders/1g8eFJOvUDOablCZhww_gC36jLmupV8t4" target="_blank" rel="noopener" title="Open JAS Share on Google Drive (26-27 Competitions > event > Day / Scores)">🎬 Drive</a>
       <a class="pro-share-btn" href="${buildParentSmsHref()}" data-pro="sms" title="Text standard parent link via Messages">💬 Text</a>
       <button class="pro-share-btn icon-only" type="button" data-pro="share" aria-label="Share or copy parent link" title="Share or copy parent link">↗</button>
     </span>
