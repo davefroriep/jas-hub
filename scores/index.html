@@ -399,7 +399,7 @@
 
   <div id="waiting-container"></div>
 
-  <div class="rev-footer">Rev v1.66 — 2026-12-20 10:42</div>
+  <div class="rev-footer">Rev v1.67 — 2026-12-20 11:06</div>
 
   <script>
     const RTDB_BASE = "https://jersey-all-stars-default-rtdb.firebaseio.com";
@@ -444,9 +444,12 @@
       );
       document.getElementById("event-title").textContent = data.event_title || "2027 Spirit Unlimited — Battle at the Boardwalk";
       if (data.results_url) document.getElementById("varsity-link").href = data.results_url;
-      document.getElementById("updated-at").textContent = data.updated_display
-        ? `Updated ${data.updated_display}`
-        : "Live";
+      const updDisp = String(data.updated_display || "").trim();
+      document.getElementById("updated-at").textContent = !updDisp
+        ? "Live"
+        : /^staged\s+for\s+/i.test(updDisp)
+          ? `Up Next: ${updDisp.replace(/^staged\s+for\s+/i, "")}`
+          : `Updated ${updDisp}`;
 
       const divs = data.divisions || [];
       const recentSet = new Set(data.recent_keys || []);

@@ -24,7 +24,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
-  <link rel="stylesheet" href="./style.css?v=1.66" />
+  <link rel="stylesheet" href="./style.css?v=1.67" />
 </head>
 <body>
   <div id="app">
@@ -65,7 +65,7 @@
     <!-- Sticky Multi-Kid Team Picker -->
     <section id="picker-card" class="picker-card" style="display:none;">
       <div class="picker-header">
-        <div class="picker-title">⭐ Which JAS Team(s) Are Yours? (Tap 1 or More)</div>
+        <div class="picker-title">⭐ Pick Your Team(s)</div>
         <button id="btn-picker-done" class="action-btn" type="button">Done</button>
       </div>
       <div id="team-chips" class="chips-grid"></div>
@@ -197,6 +197,7 @@
       <section id="clips-player-card" class="clips-player-card" style="display:none;">
         <div class="clips-video-wrap">
           <video id="clips-video" controls playsinline webkit-playsinline preload="metadata"></video>
+          <img id="clips-poster-overlay" class="clips-poster-overlay" alt="" style="display:none;" />
         </div>
         <div class="clips-player-meta">
           <div id="clips-player-title" class="clips-player-title">Select a clip</div>
@@ -218,7 +219,7 @@
 
     <footer class="rev-footer">
       <div>Jersey All Stars (Toms River, NJ) — Strictly Unaffiliated With Other Programs</div>
-      <div style="margin-top:4px; font-weight:700; color:var(--text-muted);">Rev v1.66 — 2026-12-20 10:42</div>
+      <div style="margin-top:4px; font-weight:700; color:var(--text-muted);">Rev v1.67 — 2026-12-20 11:06</div>
     </footer>
   </div>
 
@@ -272,6 +273,6 @@
     </div>
   </div>
 
-  <script type="module" src="./app.js?v=1.66"></script>
+  <script type="module" src="./app.js?v=1.67"></script>
 </body>
 </html>

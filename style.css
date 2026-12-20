@@ -266,6 +266,7 @@ button {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 10px;
   margin-bottom: 8px;
 }
 
@@ -574,6 +575,10 @@ button {
   flex-wrap: wrap;
 }
 
+.next-jas-bar:empty {
+  display: none;
+}
+
 .next-jas-bar strong {
   color: #5eead4;
 }
@@ -589,7 +594,7 @@ button {
 
 /* Section Headers */
 .sec-hdr {
-  margin: 16px 2px 8px;
+  margin: 12px 2px 6px;
   display: flex;
   justify-content: space-between;
   align-items: baseline;
@@ -1179,7 +1184,7 @@ footer.rev-footer {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 11px 14px;
+  padding: 9px 14px;
   border-radius: var(--radius);
   background: linear-gradient(135deg, rgba(20, 184, 166, 0.16), rgba(15, 23, 42, 0.95));
   border: 1px solid rgba(20, 184, 166, 0.48);
@@ -1187,13 +1192,13 @@ footer.rev-footer {
   font-size: 0.84rem;
   font-weight: 800;
   text-align: left;
-  margin-bottom: 10px;
+  margin-bottom: 8px;
 }
 .staged-pdf-btn {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  margin-top: 10px;
+  margin-top: 8px;
   min-height: 40px;
   padding: 9px 14px;
   border-radius: 10px;
@@ -1346,6 +1351,16 @@ footer.rev-footer {
   object-fit: contain;
   background: #000;
 }
+.clips-poster-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  z-index: 2;
+  background: #000;
+}
 .clips-player-meta {
   padding: 9px 12px 6px;
 }
@@ -1360,20 +1375,24 @@ footer.rev-footer {
 .clips-player-sub {
   font-size: 0.72rem;
   color: var(--text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  line-height: 1.35;
   margin-top: 2px;
 }
 .clips-player-ctl {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-  padding: 0 10px 10px;
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+  padding: 2px 12px 12px;
 }
 .clip-ctl-grow {
-  flex: 1 1 auto;
+  display: none;
+}
+#btn-clip-prev, #btn-clip-next, #btn-clip-close {
+  grid-column: span 2;
+}
+#btn-clip-dl, #btn-clip-share {
+  grid-column: span 3;
 }
 .clip-ctl-btn {
   display: inline-flex;

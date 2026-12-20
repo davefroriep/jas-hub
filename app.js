@@ -669,7 +669,7 @@ function renderLiveStripCore(animDir = 0) {
   } else {
     mainEl.classList.add("msg");
     $("stage-order").textContent = "";
-    badge.textContent = getActiveHallLabel().toUpperCase();
+    badge.textContent = !ENTRIES.length ? "UPCOMING" : (stage.isAfterEnd ? "COMPLETE" : "SCHEDULE");
     badge.classList.add("live");
     if (stage.isBeforeStart && stage.nextEntry) {
       if (live) strip.classList.add("is-live");
@@ -1763,8 +1763,20 @@ function selectPublicClip(clip, autoPlay = false) {
   if (!card || !vid) return;
   if (!wasOpen) pushNavStep();
   card.style.display = "block";
-  if (clip.poster_url) vid.poster = pubAssetUrl(clip.poster_url);
-  else vid.removeAttribute("poster");
+  const posterOv = $("clips-poster-overlay");
+  if (clip.poster_url) {
+    vid.poster = pubAssetUrl(clip.poster_url);
+    if (posterOv) {
+      posterOv.src = pubAssetUrl(clip.poster_url);
+      posterOv.style.display = "block";
+    }
+  } else {
+    vid.removeAttribute("poster");
+    if (posterOv) {
+      posterOv.removeAttribute("src");
+      posterOv.style.display = "none";
+    }
+  }
   vid.src = pubAssetUrl(clip.media_url);
   vid.load();
   if (autoPlay) {
@@ -1773,7 +1785,7 @@ function selectPublicClip(clip, autoPlay = false) {
   }
   if ($("clips-player-title")) $("clips-player-title").textContent = `#${clip.order || "?"} ${clip.team}`;
   if ($("clips-player-sub")) {
-    $("clips-player-sub").textContent = `${clip.division}${clip.hall ? " • " + clip.hall : ""} • ${clip.day_short}${clip.day_date ? " " + clip.day_date : ""} • ${fmtClipDur(clip.duration_s)} • ${clip.mobile_mb} MB (720p)`;
+    $("clips-player-sub").textContent = `${clip.division}${clip.hall ? " • " + clip.hall : ""} • ${clip.day_short}${clip.day_date ? " " + clip.day_date : ""} • ${fmtClipDur(clip.duration_s)} • ${clip.mobile_mb} MB`;
   }
   const dl = $("btn-clip-dl");
   if (dl) {
@@ -1792,6 +1804,8 @@ function closePublicPlayer() {
   const card = $("clips-player-card");
   const msg = $("clips-share-msg");
   if (vid) { try { vid.pause(); vid.removeAttribute("src"); vid.removeAttribute("poster"); vid.load(); } catch (_) {} }
+  const posterOv = $("clips-poster-overlay");
+  if (posterOv) { posterOv.style.display = "none"; posterOv.removeAttribute("src"); }
   if (card) card.style.display = "none";
   if (msg) msg.style.display = "none";
   pubActiveKey = null;
@@ -2190,6 +2204,16 @@ if ($("btn-clip-prev")) $("btn-clip-prev").addEventListener("click", () => stepP
 if ($("btn-clip-next")) $("btn-clip-next").addEventListener("click", () => stepPublicClip(1));
 if ($("btn-clip-close")) $("btn-clip-close").addEventListener("click", closePublicPlayer);
 if ($("btn-clip-dl")) $("btn-clip-dl").addEventListener("click", showIosSaveTip);
+{
+  const cv = $("clips-video");
+  const po = $("clips-poster-overlay");
+  const hidePo = () => { if (po) po.style.display = "none"; };
+  if (cv && po) {
+    cv.addEventListener("playing", () => { if (cv.readyState >= 2) hidePo(); });
+    cv.addEventListener("timeupdate", () => { if (cv.currentTime > 0) hidePo(); });
+    po.addEventListener("error", hidePo);
+  }
+}
 if ($("btn-clip-share")) {
   $("btn-clip-share").addEventListener("click", async () => {
     if (!pubActiveKey || !publicClipsData) return;
