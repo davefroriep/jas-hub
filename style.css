@@ -1094,13 +1094,7 @@ button {
   font-size: 1.02rem;
   font-weight: 900;
   color: #f8fafc;
-}
-
-.exit-modal-body {
-  font-size: 0.82rem;
-  color: var(--text-muted);
-  line-height: 1.45;
-  margin: 8px 0 16px;
+  margin-bottom: 16px;
 }
 
 .exit-modal-hint {
