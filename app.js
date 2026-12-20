@@ -1791,20 +1791,16 @@ function renderPublicClips() {
     content.innerHTML = `<div class="clips-empty">No 720p clips available yet. Check back after performances air!</div>`;
     return;
   }
-  // Auto-open when there is only 1 competition with clips
-  if (!pubActiveEv && events.length === 1) {
-    pubActiveEv = events[0].key;
-  }
-  const evObj = events.find(e => e.key === pubActiveEv);
+  const evObj = events.find(e => e.key === pubActiveEv && e.has_clips);
   if (!pubActiveEv || !evObj) {
-    crumbs.innerHTML = `<span>Competitions (${events.length}) • 720p Phone-Friendly</span>`;
+    crumbs.innerHTML = `<span>26-27 Competitions • 720p Phone-Friendly</span>`;
     content.innerHTML = events.map(e => `
-      <div class="clips-ev-row" data-pub-ev="${esc(e.key)}">
+      <div class="clips-ev-row${e.has_clips ? "" : " empty-ev"}"${e.has_clips ? ` data-pub-ev="${esc(e.key)}"` : ""}>
         <div>
           <div class="clips-ev-name">${esc(e.name)}</div>
           <div class="clips-ev-meta">${esc(e.dates)}${e.location ? " • " + esc(e.location) : ""}</div>
         </div>
-        <span class="clips-ev-count">${e.clip_count} clip${e.clip_count === 1 ? "" : "s"}</span>
+        <span class="clips-ev-count">${e.has_clips ? e.clip_count + " clip" + (e.clip_count === 1 ? "" : "s") : "No clips yet"}</span>
       </div>`).join("");
     content.querySelectorAll("[data-pub-ev]").forEach(el => {
       el.addEventListener("click", () => {
@@ -1818,9 +1814,7 @@ function renderPublicClips() {
     return;
   }
 
-  crumbs.innerHTML = events.length > 1
-    ? `<button type="button" id="pub-crumb-back">‹ Competitions</button><span>/</span><span>${esc(evObj.name)}</span>`
-    : `<span>${esc(evObj.name)} • 720p Phone-Friendly</span>`;
+  crumbs.innerHTML = `<button type="button" id="pub-crumb-back">‹ Competitions</button><span>/</span><span>${esc(evObj.name)}</span>`;
   const backBtn = $("pub-crumb-back");
   if (backBtn) {
     backBtn.addEventListener("click", () => {
@@ -2099,7 +2093,20 @@ if (brandTitle) {
 }
 $("btn-mode-hub").addEventListener("click", () => setViewMode("hub"));
 $("btn-mode-full").addEventListener("click", () => setViewMode("full"));
-if ($("btn-mode-clips")) $("btn-mode-clips").addEventListener("click", () => setViewMode("clips"));
+if ($("btn-mode-clips")) {
+  $("btn-mode-clips").addEventListener("click", () => {
+    if (currentViewMode === "clips" && pubActiveEv !== null) {
+      pubActiveEv = null;
+      pubActiveDay = null;
+      pubActiveHall = "all";
+      pubSearch = "";
+      renderPublicClips();
+      window.scrollTo({ top: 0, behavior: "instant" });
+      return;
+    }
+    setViewMode("clips");
+  });
+}
 
 // Clips player controls
 if ($("btn-clip-prev")) $("btn-clip-prev").addEventListener("click", () => stepPublicClip(-1));

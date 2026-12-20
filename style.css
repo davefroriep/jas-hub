@@ -1334,6 +1334,15 @@ footer.rev-footer {
   border: 1px solid rgba(20, 184, 166, 0.4);
   white-space: nowrap;
 }
+.clips-ev-row.empty-ev {
+  opacity: 0.5;
+  cursor: default;
+}
+.clips-ev-row.empty-ev .clips-ev-count {
+  background: var(--bg-elevated);
+  color: var(--text-dim);
+  border-color: var(--border);
+}
 .clips-day-tabs {
   display: flex;
   gap: 6px;
