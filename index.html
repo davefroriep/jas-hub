@@ -4,13 +4,27 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0d9488" />
+  <meta name="description" content="Live competition schedules, real-time mat delays, scores, and routine clips for Jersey All Stars families." />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="JAS Hub" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Jersey All Stars Hub" />
+  <meta property="og:title" content="Jersey All Stars — Live Schedule, Scores &amp; Clips" />
+  <meta property="og:description" content="Tap for live mat times, hall delays, scores, and routine videos for all 9 Jersey All Stars teams." />
+  <meta property="og:url" content="https://davefroriep.github.io/jas-hub/" />
+  <meta property="og:image" content="https://davefroriep.github.io/jas-hub/og-card.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Jersey All Stars — Live Schedule, Scores &amp; Clips" />
+  <meta name="twitter:description" content="Tap for live mat times, hall delays, scores, and routine videos for all 9 Jersey All Stars teams." />
+  <meta name="twitter:image" content="https://davefroriep.github.io/jas-hub/og-card.png" />
   <title>Jersey All Stars</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
-  <link rel="apple-touch-icon" href="./icon-192.png" />
-  <link rel="stylesheet" href="./style.css?v=1.65" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <link rel="stylesheet" href="./style.css?v=1.66" />
 </head>
 <body>
   <div id="app">
@@ -22,8 +36,8 @@
         </div>
       </div>
       <div class="header-actions">
-        <button id="btn-season" class="pill-btn" type="button">🗓️ Season (11)</button>
-        <button id="btn-teams-toggle" class="pill-btn" type="button">⚙️ My Teams</button>
+        <button id="btn-season" class="pill-btn" type="button">🗓️ Season</button>
+        <button id="btn-teams-toggle" class="pill-btn" type="button">⭐ My Teams</button>
       </div>
     </header>
 
@@ -108,10 +122,10 @@
           <span id="tier-desc">Showing: My Teams + JAS + Our Rivals</span>
         </div>
         <div class="tier-bar">
-          <button class="tier-btn" data-tier="1" type="button">1 • Mine<small>My Kid(s)</small></button>
-          <button class="tier-btn" data-tier="2" type="button">2 • +JAS<small>Our 9 Teams</small></button>
-          <button class="tier-btn active" data-tier="3" type="button">3 • +My Rivals<small>My Div(s)</small></button>
-          <button class="tier-btn" data-tier="4" type="button">4 • +JAS Rivals<small>All JAS Divs</small></button>
+          <button class="tier-btn" data-tier="1" type="button">My Kid<small>Only mine</small></button>
+          <button class="tier-btn" data-tier="2" type="button">+ All JAS<small>All 9 teams</small></button>
+          <button class="tier-btn active" data-tier="3" type="button">+ Rivals<small>My div(s)</small></button>
+          <button class="tier-btn" data-tier="4" type="button">All Divs<small>All JAS divs</small></button>
         </div>
       </div>
 
@@ -182,7 +196,7 @@
     <section id="view-clips" style="display:none;">
       <section id="clips-player-card" class="clips-player-card" style="display:none;">
         <div class="clips-video-wrap">
-          <video id="clips-video" controls playsinline preload="metadata"></video>
+          <video id="clips-video" controls playsinline webkit-playsinline preload="metadata"></video>
         </div>
         <div class="clips-player-meta">
           <div id="clips-player-title" class="clips-player-title">Select a clip</div>
@@ -204,7 +218,7 @@
 
     <footer class="rev-footer">
       <div>Jersey All Stars (Toms River, NJ) — Strictly Unaffiliated With Other Programs</div>
-      <div style="margin-top:4px; font-weight:700; color:var(--text-muted);">Rev v1.65 — 2026-12-20 10:23</div>
+      <div style="margin-top:4px; font-weight:700; color:var(--text-muted);">Rev v1.66 — 2026-12-20 10:42</div>
     </footer>
   </div>
 
@@ -238,7 +252,7 @@
       <div id="doc-links" class="doc-links">
         <a class="doc-link" href="./downloads/SU_BATB_2027_Block_Schedule.pdf" target="_blank" rel="noopener">🗓️ <span>Block Schedule (PDF)<small>Varsity Tentative • Ballroom &amp; Arena (as of 11/20)</small></span></a>
         <a class="doc-link" href="https://www.varsity.com/su/su-atlantic-city-grand-nationals/" target="_blank" rel="noopener">🌐 <span>Official Varsity Event Page<small>Spirit Unlimited Battle at the Boardwalk (Jan 23–24, 2027)</small></span></a>
-        <a class="doc-link" href="./coach-sheet.html" target="_blank" rel="noopener">📋 <span>Live Team Times<small>Arrival, warm-up, mat &amp; awards (auto-updates)</small></span></a>
+        <a class="doc-link" href="./coach-sheet.html">📋 <span>Live Team Times<small>Arrival, warm-up, mat &amp; awards (auto-updates)</small></span></a>
       </div>
     </div>
   </div>
@@ -258,6 +272,6 @@
     </div>
   </div>
 
-  <script type="module" src="./app.js?v=1.65"></script>
+  <script type="module" src="./app.js?v=1.66"></script>
 </body>
 </html>

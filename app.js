@@ -44,10 +44,10 @@ const LS_PRO = "jas2027_pro_mode";
 const LS_PRO_UNLOCKED = "jas2027_pro_unlocked";
 
 const TIER_DESCRIPTIONS = {
-  1: "1 • My Kid's Team(s) Only",
-  2: "2 • My Teams + All 9 JAS Teams",
-  3: "3 • My Teams + JAS + My Division Rivals",
-  4: "4 • My Teams + JAS + All JAS Divisions' Rivals"
+  1: "Showing: Only My Kid's Team(s)",
+  2: "Showing: All 9 JAS Teams",
+  3: "Showing: My Kid + Division Rivals",
+  4: "Showing: All JAS Teams & All Rivals"
 };
 
 function getTodayIso() {
@@ -372,7 +372,7 @@ function renderInfoDocs() {
   if (comp.official_url) {
     links.push(`<a class="doc-link" href="${esc(comp.official_url)}" target="_blank" rel="noopener">🌐 <span>Official Producer Page<small>${esc(comp.name || EVENT.event_name)}${comp.dates_display ? " (" + esc(comp.dates_display) + ")" : ""}</small></span></a>`);
   }
-  links.push(`<a class="doc-link" href="./coach-sheet.html" target="_blank" rel="noopener">📋 <span>Live Team Times<small>Arrival, warm-up, mat &amp; awards (auto-updates)</small></span></a>`);
+  links.push(`<a class="doc-link" href="./coach-sheet.html">📋 <span>Live Team Times<small>Arrival, warm-up, mat &amp; awards (auto-updates)</small></span></a>`);
   box.innerHTML = links.join("");
 }
 
@@ -397,13 +397,13 @@ async function loadData() {
     $("doc-version").textContent = `📄 ${EVENT.version}`;
   }
 
-  // Show team picker automatically on very first visit so parents see customization
+  // Keep picker collapsed on first visit so parents see the schedule immediately above the fold
   if (!lsGet(LS_SETUP_DONE)) {
-    $("picker-card").style.display = "block";
     lsSet(LS_SETUP_DONE, "1");
   }
 
   renderTeamChips();
+  syncTeamsButtonLabel();
   renderSeasonModal();
   renderDayTabs();
   renderInfoDocs();
@@ -464,6 +464,18 @@ function syncDayTabsUI() {
   });
 }
 
+function syncTeamsButtonLabel() {
+  const btn = $("btn-teams-toggle");
+  if (!btn) return;
+  btn.textContent = starredTeams.length ? `⭐ Teams (${starredTeams.length})` : "⭐ My Teams";
+}
+
+function syncTierBarVisibility() {
+  const wrap = document.querySelector(".tier-bar-wrap");
+  if (!wrap) return;
+  wrap.style.display = (starredTeams.length > 0 && ENTRIES.length > 0) ? "block" : "none";
+}
+
 function renderTeamChips() {
   const roster = APP_DATA.season.jas_roster;
   $("team-chips").innerHTML = roster.map(r => {
@@ -480,6 +492,7 @@ function renderTeamChips() {
         starredTeams.push(t);
       }
       lsSet(LS_STARRED, JSON.stringify(starredTeams));
+      syncTeamsButtonLabel();
       renderTeamChips();
       renderAll();
     });
@@ -605,6 +618,9 @@ function renderLiveStripCore(animDir = 0) {
 
   $("btn-stage-next").disabled = !hasNext;
   $("btn-stage-prev").disabled = !hasPrev;
+  const hideArrows = !hasNext && !hasPrev;
+  $("btn-stage-next").classList.toggle("hidden-arrow", hideArrows);
+  $("btn-stage-prev").classList.toggle("hidden-arrow", hideArrows);
   goLive.style.display = browsing ? "inline-flex" : "none";
 
   renderHallSwitcher();
@@ -673,8 +689,8 @@ function renderLiveStripCore(animDir = 0) {
         ? "All upcoming warm-up, full floor & mat times adjusted automatically."
         : "All teams running on printed FINAL schedule times.";
     } else if (!ENTRIES.length) {
-      mainEl.textContent = `Staged for ${EVENT.event_name}`;
-      $("live-stage-sub").textContent = "Block Schedule loaded in ⓘ Info • Performance Order PDF drops ~Jan 2–18.";
+      mainEl.textContent = `Up Next: ${EVENT.event_name}`;
+      $("live-stage-sub").textContent = "Performance order usually posts 1–2 weeks before comp. Tap below for the tentative Block Schedule.";
     } else {
       mainEl.textContent = "Running on printed FINAL schedule";
       $("live-stage-sub").textContent = `All ${ENTRIES.length} routines & JAS coach times cached offline on your phone.`;
@@ -1205,25 +1221,52 @@ function buildClipButtonHtml(e) {
   return "";
 }
 
+function buildStagedScheduleCardHtml() {
+  const isBatb = APP_DATA && APP_DATA.active_event_id === "2027-01-23_su_boardwalk";
+  const ctaHtml = isBatb
+    ? `<a class="staged-pdf-btn" href="./downloads/SU_BATB_2027_Block_Schedule.pdf" target="_blank" rel="noopener">📄 Open Tentative Block Schedule (PDF)</a>`
+    : `<button type="button" class="staged-pdf-btn" id="btn-staged-open-info">📄 View Event Info &amp; Documents</button>`;
+  return `
+    <div class="my-team-card">
+      <div class="mtc-div">Schedule not yet released for <strong>${esc(EVENT.event_name)}</strong>. Check the tentative Block Schedule while waiting for the official performance order.</div>
+      ${ctaHtml}
+    </div>`;
+}
+
 function renderTier1MyTeams() {
   const myEntries = ENTRIES.filter(e => e.date === currentDay && e.is_jas && starredTeams.includes(e.team))
     .sort((a, b) => (parseMinutes(a.compete) ?? 9999) - (parseMinutes(b.compete) ?? 9999) || a.order - b.order);
 
-  $("my-teams-count").textContent = `${myEntries.length} competing ${getDayName(currentDay)}`;
-
   if (!starredTeams.length) {
-    $("my-teams-container").innerHTML = `
-      <div class="my-team-card">
-        <div class="mtc-div">Tap <strong>⚙️ My Teams</strong> above to pick your athlete's team(s) — saved privately on your phone for Stage Pulse, Warm-Up times, and division rivals.</div>
-      </div>`;
+    $("my-teams-count").textContent = "";
+    const cta = `
+      <button type="button" id="btn-inline-pick-teams" class="pick-teams-cta">
+        <span>⭐ Pick your athlete's team to highlight their times</span>
+        <span style="color:#5eead4; white-space:nowrap;">Pick →</span>
+      </button>`;
+    $("my-teams-container").innerHTML = !ENTRIES.length ? (cta + buildStagedScheduleCardHtml()) : cta;
+    const pickBtn = $("btn-inline-pick-teams");
+    if (pickBtn) {
+      pickBtn.addEventListener("click", () => {
+        const el = $("picker-card");
+        if (el) {
+          el.style.display = "block";
+          pushNavStep();
+          el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+      });
+    }
+    const infoBtn = $("btn-staged-open-info");
+    if (infoBtn) infoBtn.addEventListener("click", () => { $("update-modal").style.display = "flex"; pushNavStep(); });
     return;
   }
 
+  $("my-teams-count").textContent = `${myEntries.length} competing ${getDayName(currentDay)}`;
+
   if (!ENTRIES.length) {
-    $("my-teams-container").innerHTML = `
-      <div class="my-team-card">
-        <div class="mtc-div">Schedule not yet released for <strong>${esc(EVENT.event_name)}</strong>. Tap <strong>ⓘ Info</strong> above for the tentative Block Schedule (Ballroom &amp; Arena) while awaiting the Performance Order PDF.</div>
-      </div>`;
+    $("my-teams-container").innerHTML = buildStagedScheduleCardHtml();
+    const infoBtn = $("btn-staged-open-info");
+    if (infoBtn) infoBtn.addEventListener("click", () => { $("update-modal").style.display = "flex"; pushNavStep(); });
     return;
   }
 
@@ -1341,7 +1384,7 @@ function renderTier1MyTeams() {
 
 function renderTier2JasFeed() {
   const sec = $("sec-tier2");
-  if (currentTier < 2) {
+  if (!ENTRIES.length || (currentTier < 2 && starredTeams.length > 0)) {
     sec.style.display = "none";
     return;
   }
@@ -1395,7 +1438,7 @@ function renderTier2JasFeed() {
 
 function renderRivalsSection() {
   const sec = $("sec-rivals");
-  if (currentTier < 3) {
+  if (!ENTRIES.length || currentTier < 3 || (currentTier === 3 && !starredTeams.length)) {
     sec.style.display = "none";
     return;
   }
@@ -1631,12 +1674,31 @@ function updateClipsTabCount() {
   el.textContent = n > 0 ? `(${n})` : "";
 }
 
+function isIOSDevice() {
+  return /iPhone|iPad|iPod/i.test(navigator.userAgent || "") ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+}
+
+function showIosSaveTip() {
+  if (!isIOSDevice()) return;
+  const msg = $("clips-share-msg");
+  if (msg) {
+    msg.textContent = "iPhone tip: Tap Download → open Downloads (↓) → Share → Save Video to add to Photos.";
+    msg.style.display = "block";
+  }
+}
+
 async function ensurePublicClipsLoaded(force = false) {
   if (publicClipsData && !force) return publicClipsData;
   if (publicClipsPromise && !force) return publicClipsPromise;
   publicClipsPromise = (async () => {
+    const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), 8000) : null;
     try {
-      const r = await fetch(`${PUBLIC_CLIPS_BASE}/api/clips`, { cache: "no-cache" });
+      const r = await fetch(`${PUBLIC_CLIPS_BASE}/api/clips`, {
+        cache: "no-cache",
+        ...(ctrl ? { signal: ctrl.signal } : {})
+      });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const j = await r.json();
       if (j && Array.isArray(j.clips)) {
@@ -1648,8 +1710,10 @@ async function ensurePublicClipsLoaded(force = false) {
       throw new Error("Invalid clip index");
     } catch (_) {
       if (!publicClipsData) {
-        publicClipsError = "Could not load clips right now. Tap Retry (if prompted for Local Network access, tap Allow).";
+        publicClipsError = "Clips are taking a while to load — check your signal and tap Retry.";
       }
+    } finally {
+      if (timer) clearTimeout(timer);
     }
     updateClipsTabCount();
     return publicClipsData || { events: [], clips: [] };
@@ -1699,9 +1763,14 @@ function selectPublicClip(clip, autoPlay = false) {
   if (!card || !vid) return;
   if (!wasOpen) pushNavStep();
   card.style.display = "block";
+  if (clip.poster_url) vid.poster = pubAssetUrl(clip.poster_url);
+  else vid.removeAttribute("poster");
   vid.src = pubAssetUrl(clip.media_url);
   vid.load();
-  if (autoPlay) vid.play().catch(() => {});
+  if (autoPlay) {
+    vid.play().catch(() => {});
+    card.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
   if ($("clips-player-title")) $("clips-player-title").textContent = `#${clip.order || "?"} ${clip.team}`;
   if ($("clips-player-sub")) {
     $("clips-player-sub").textContent = `${clip.division}${clip.hall ? " • " + clip.hall : ""} • ${clip.day_short}${clip.day_date ? " " + clip.day_date : ""} • ${fmtClipDur(clip.duration_s)} • ${clip.mobile_mb} MB (720p)`;
@@ -1722,7 +1791,7 @@ function closePublicPlayer() {
   const vid = $("clips-video");
   const card = $("clips-player-card");
   const msg = $("clips-share-msg");
-  if (vid) { try { vid.pause(); vid.removeAttribute("src"); vid.load(); } catch (_) {} }
+  if (vid) { try { vid.pause(); vid.removeAttribute("src"); vid.removeAttribute("poster"); vid.load(); } catch (_) {} }
   if (card) card.style.display = "none";
   if (msg) msg.style.display = "none";
   pubActiveKey = null;
@@ -1741,7 +1810,7 @@ function renderPublicClipRows() {
   if (!box) return;
   const list = getPubVisibleClips();
   if (!list.length) {
-    box.innerHTML = `<div class="clips-empty">${pubSearch ? "No team matches that search." : "No 720p clips posted for this day yet."}</div>`;
+    box.innerHTML = `<div class="clips-empty">${pubSearch ? "No team matches that search." : "No routine videos posted for this day yet."}</div>`;
     return;
   }
   box.innerHTML = list.map(c => {
@@ -1779,7 +1848,7 @@ function renderPublicClips() {
     if (rb) {
       rb.addEventListener("click", () => {
         publicClipsError = "";
-        content.innerHTML = `<div class="clips-empty">Loading 720p routine clips…</div>`;
+        content.innerHTML = `<div class="clips-empty">Loading routine videos…</div>`;
         ensurePublicClipsLoaded(true).then(() => renderPublicClips());
       });
     }
@@ -1787,18 +1856,18 @@ function renderPublicClips() {
   }
   if (!publicClipsData) {
     crumbs.innerHTML = "";
-    content.innerHTML = `<div class="clips-empty">Loading 720p routine clips…</div>`;
+    content.innerHTML = `<div class="clips-empty">Loading routine videos…</div>`;
     return;
   }
   const events = publicClipsData.events || [];
   if (!events.length) {
     crumbs.innerHTML = "";
-    content.innerHTML = `<div class="clips-empty">No 720p clips available yet. Check back after performances air!</div>`;
+    content.innerHTML = `<div class="clips-empty">No routine videos available yet. Check back after performances air!</div>`;
     return;
   }
   const evObj = events.find(e => e.key === pubActiveEv && e.has_clips);
   if (!pubActiveEv || !evObj) {
-    crumbs.innerHTML = `<span>26-27 Competitions • 720p Phone-Friendly</span>`;
+    crumbs.innerHTML = `<span>2026–2027 Routine Videos</span>`;
     content.innerHTML = events.map(e => `
       <div class="clips-ev-row${e.has_clips ? "" : " empty-ev"}"${e.has_clips ? ` data-pub-ev="${esc(e.key)}"` : ""}>
         <div>
@@ -1905,6 +1974,7 @@ function renderAll() {
     return;
   }
   renderLiveStrip();
+  syncTierBarVisibility();
   if (currentViewMode === "full") {
     renderFullHallSection();
   } else {
@@ -2119,6 +2189,7 @@ if ($("btn-mode-clips")) {
 if ($("btn-clip-prev")) $("btn-clip-prev").addEventListener("click", () => stepPublicClip(-1));
 if ($("btn-clip-next")) $("btn-clip-next").addEventListener("click", () => stepPublicClip(1));
 if ($("btn-clip-close")) $("btn-clip-close").addEventListener("click", closePublicPlayer);
+if ($("btn-clip-dl")) $("btn-clip-dl").addEventListener("click", showIosSaveTip);
 if ($("btn-clip-share")) {
   $("btn-clip-share").addEventListener("click", async () => {
     if (!pubActiveKey || !publicClipsData) return;
@@ -2145,8 +2216,12 @@ if ($("btn-clip-share")) {
   });
 }
 
-// Delegated click for inline 🎬 Watch buttons on schedule cards
+// Delegated click for inline 🎬 Watch buttons on schedule cards & iOS Save tip
 document.addEventListener("click", ev => {
+  if (ev.target.closest(".clips-dl-icon")) {
+    showIosSaveTip();
+    return;
+  }
   const btn = ev.target.closest("[data-open-clip]");
   if (!btn) return;
   const key = btn.dataset.openClip;
@@ -2177,12 +2252,14 @@ $("btn-picker-done").addEventListener("click", () => {
 $("btn-select-all").addEventListener("click", () => {
   starredTeams = APP_DATA.season.jas_roster.map(r => r.team);
   lsSet(LS_STARRED, JSON.stringify(starredTeams));
+  syncTeamsButtonLabel();
   renderTeamChips();
   renderAll();
 });
 $("btn-clear-teams").addEventListener("click", () => {
   starredTeams = [];
   lsSet(LS_STARRED, JSON.stringify(starredTeams));
+  syncTeamsButtonLabel();
   renderTeamChips();
   renderAll();
 });

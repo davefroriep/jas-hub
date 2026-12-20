@@ -1,18 +1,23 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-title" content="JAS Times" />
 <title>JAS Coach Sheet</title>
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
 <style>
-body{font-family:system-ui,sans-serif;background:#0b1220;color:#e2e8f0;margin:0;padding:14px}
+button,a{touch-action:manipulation}
+body{font-family:system-ui,-apple-system,sans-serif;background:#0b1220;color:#e2e8f0;margin:0;padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+.back-pill{box-sizing:border-box;display:inline-flex;align-items:center;gap:5px;min-height:38px;padding:8px 13px;border-radius:999px;background:rgba(148,163,184,0.12);border:1px solid rgba(148,163,184,0.28);color:#e2e8f0;text-decoration:none;font-size:.8rem;font-weight:700;margin-bottom:10px;white-space:nowrap}
 h1{font-size:1.15rem;margin:0 0 2px}h2{font-size:.95rem;margin:18px 0 6px;color:#5eead4}
 .sub{font-size:.75rem;color:#94a3b8;margin-bottom:6px}
-table{width:100%;border-collapse:collapse;font-size:.78rem}
-th,td{padding:6px 5px;border-bottom:1px solid #243049;text-align:left;vertical-align:top}
+.table-wrap{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:10px}
+table{width:100%;min-width:460px;border-collapse:collapse;font-size:.78rem}
+th,td{padding:7px 6px;border-bottom:1px solid #243049;text-align:left;vertical-align:top}
 th{color:#94a3b8;font-size:.68rem;text-transform:uppercase}
 td.team{font-weight:800;color:#fff}.mat{color:#fcd34d;font-weight:800}
-a{color:#5eead4}@media print{body{background:#fff;color:#000}td.team,.mat{color:#000}h2{color:#000}}
+a{color:#5eead4}@media print{body{background:#fff;color:#000;padding:10px}.back-pill{display:none}.table-wrap{overflow:visible}table{min-width:0}td.team,.mat{color:#000}h2{color:#000}}
 </style></head><body>
-<a href="./">&larr; Back to Hub</a>
+<a id="btn-back-hub" class="back-pill" href="./">&larr; Back to Hub</a>
 <h1 id="t">JAS Coach Sheet</h1><div class="sub" id="s">Loading…</div>
 <div id="out"></div>
 <script>
@@ -36,10 +41,13 @@ fetch("./data/app_data.json",{cache:"no-store"}).then(r=>r.json()).then(d=>{
     const rows=ev.entries.filter(e=>e.is_jas&&e.date===day).sort((a,b)=>parseMinutes(a.compete)-parseMinutes(b.compete)||a.order-b.order);
     const multiHall=new Set(rows.map(r=>r.hall||"").filter(Boolean)).size>1;
     const nm=(rows[0].day_name||"")+" "+day;
-    return `<h2>${esc(nm)}</h2><table><tr><th>Team</th><th>Arrive</th><th>Warm-Up</th><th>Floor</th><th>Mat</th><th>Awards</th></tr>`+
+    return `<h2>${esc(nm)}</h2><div class="table-wrap"><table><tr><th>Team</th><th>Arrive</th><th>Warm-Up</th><th>Floor</th><th>Mat</th><th>Awards</th></tr>`+
     rows.map(e=>`<tr><td class="team">${esc(e.team)}<div class="sub">#${esc(e.order)}${multiHall&&e.hall?" • "+esc(e.hall):""} • Pnl ${esc(e.panel||"—")}<br>${esc(e.division)}</div></td>
     <td>${esc(e.coach_meet_time||"TBD")}</td><td>${esc(e.warmup_checkin||"—")}</td><td>${esc(e.full_floor||"—")}</td>
-    <td class="mat">${esc(e.compete||"—")}</td><td>${esc(e.awards_time||"TBD")}<div class="sub">${esc(e.coach_checkin_notes||"")}</div></td></tr>`).join("")+"</table>";
+    <td class="mat">${esc(e.compete||"—")}</td><td>${esc(e.awards_time||"TBD")}<div class="sub">${esc(e.coach_checkin_notes||"")}</div></td></tr>`).join("")+"</table></div>";
   }).join(""):'<p class="sub" style="margin-top:14px;">Schedule not yet released — waiting on Performance Order PDF.</p>';
 }).catch(()=>{document.getElementById("s").textContent="Could not load schedule data."});
+document.getElementById("btn-back-hub").addEventListener("click",e=>{
+  try{if(document.referrer&&new URL(document.referrer).origin===location.origin&&history.length>1){e.preventDefault();history.back();}}catch(_){}
+});
 </script></body></html>
