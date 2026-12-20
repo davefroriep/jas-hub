@@ -1050,6 +1050,68 @@ button {
   padding: 16px;
 }
 
+.exit-modal-backdrop {
+  align-items: center;
+  z-index: 60;
+}
+
+.exit-modal-sheet {
+  max-width: 340px;
+  padding: 20px 18px 18px;
+}
+
+.exit-modal-title {
+  font-size: 1.02rem;
+  font-weight: 900;
+  color: #f8fafc;
+}
+
+.exit-modal-body {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  line-height: 1.45;
+  margin: 8px 0 16px;
+}
+
+.exit-modal-hint {
+  font-size: 0.75rem;
+  color: #fbbf24;
+  background: rgba(251, 191, 36, 0.1);
+  border: 1px solid rgba(251, 191, 36, 0.28);
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin: -6px 0 14px;
+  line-height: 1.4;
+}
+
+.exit-modal-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.exit-btn-stay {
+  background: var(--teal-dark);
+  color: #fff;
+  border: none;
+  padding: 11px 14px;
+  border-radius: 10px;
+  font-size: 0.88rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.exit-btn-leave {
+  background: var(--surface);
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  padding: 11px 14px;
+  border-radius: 10px;
+  font-size: 0.88rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
 .season-item {
   padding: 9px 0;
   border-bottom: 1px solid rgba(255,255,255,0.06);

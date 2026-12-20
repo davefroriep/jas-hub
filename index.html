@@ -10,7 +10,7 @@
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" href="./icon-192.png" />
-  <link rel="stylesheet" href="./style.css?v=1.64" />
+  <link rel="stylesheet" href="./style.css?v=1.65" />
 </head>
 <body>
   <div id="app">
@@ -204,7 +204,7 @@
 
     <footer class="rev-footer">
       <div>Jersey All Stars (Toms River, NJ) — Strictly Unaffiliated With Other Programs</div>
-      <div style="margin-top:4px; font-weight:700; color:var(--text-muted);">Rev v1.64 — 2026-12-19 21:36</div>
+      <div style="margin-top:4px; font-weight:700; color:var(--text-muted);">Rev v1.65 — 2026-12-20 10:23</div>
     </footer>
   </div>
 
@@ -243,6 +243,21 @@
     </div>
   </div>
 
-  <script type="module" src="./app.js?v=1.64"></script>
+  <!-- Exit Confirmation Modal (Back-button guard) -->
+  <div id="exit-modal" class="modal-backdrop exit-modal-backdrop" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="exit-modal-title">
+    <div class="modal-sheet exit-modal-sheet">
+      <div id="exit-modal-title" class="exit-modal-title">Are you sure you want to exit?</div>
+      <p class="exit-modal-body">
+        You're about to leave the Jersey All Stars Hub and go back to the previous page.
+      </p>
+      <div id="exit-modal-hint" class="exit-modal-hint" style="display:none;"></div>
+      <div class="exit-modal-actions">
+        <button id="btn-exit-stay" class="exit-btn-stay" type="button">Stay</button>
+        <button id="btn-exit-leave" class="exit-btn-leave" type="button">Exit</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./app.js?v=1.65"></script>
 </body>
 </html>

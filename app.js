@@ -422,7 +422,7 @@ async function loadData() {
   }
 }
 
-function setViewMode(mode, scrollTop = true) {
+function setViewMode(mode, scrollTop = true, { skipHistory = false } = {}) {
   const next = (mode === "full" || mode === "clips") ? mode : "hub";
   if (currentViewMode === "clips" && next !== "clips") {
     const vid = $("clips-video");
@@ -430,6 +430,9 @@ function setViewMode(mode, scrollTop = true) {
   }
   currentViewMode = next;
   lsSet(LS_VIEW_MODE, currentViewMode);
+  if (!skipHistory && (next === "full" || next === "clips")) {
+    pushNavStep();
+  }
   syncViewModeUI();
   if (currentViewMode === "clips") {
     ensurePublicClipsLoaded().then(() => renderPublicClips());
@@ -1039,7 +1042,7 @@ function setProMode(on, { keepUnlocked = true, scrollTop = false } = {}) {
     lsSet(LS_PRO_UNLOCKED, "1");
     proMsgText = "";
     proMsgErr = false;
-    history.replaceState(null, "", "./?pro=1");
+    history.replaceState(history.state, "", "./?pro=1");
     renderAll();
     connectRtdbStreams();
     fetchOcrState();
@@ -1055,7 +1058,7 @@ function setProMode(on, { keepUnlocked = true, scrollTop = false } = {}) {
     clipsByKey = {};
     proMsgText = "";
     proMsgErr = false;
-    history.replaceState(null, "", getStandardParentUrl());
+    history.replaceState(history.state, "", getStandardParentUrl());
     connectRtdbStreams();
     renderAll();
   }
@@ -1685,14 +1688,16 @@ function getPubVisibleClips() {
 
 function selectPublicClip(clip, autoPlay = false) {
   if (!clip) return;
-  pubActiveEv = clip.event;
-  pubActiveDay = clip.day_key;
-  pubActiveKey = clip.key;
   const card = $("clips-player-card");
   const vid = $("clips-video");
   const msg = $("clips-share-msg");
+  const wasOpen = Boolean(pubActiveKey) || (card && card.style.display !== "none");
+  pubActiveEv = clip.event;
+  pubActiveDay = clip.day_key;
+  pubActiveKey = clip.key;
   if (msg) msg.style.display = "none";
   if (!card || !vid) return;
+  if (!wasOpen) pushNavStep();
   card.style.display = "block";
   vid.src = pubAssetUrl(clip.media_url);
   vid.load();
@@ -1808,6 +1813,7 @@ function renderPublicClips() {
         pubActiveDay = null;
         pubActiveHall = "all";
         pubSearch = "";
+        pushNavStep();
         renderPublicClips();
       });
     });
@@ -1874,6 +1880,7 @@ function renderPublicClips() {
 
 function handleClipsHash() {
   const h = location.hash || "";
+  lastKnownHash = h;
   if (!h.startsWith("#clips")) return;
   const rawKey = h.startsWith("#clips=") ? decodeURIComponent(h.slice("#clips=".length)) : "";
   setViewMode("clips", false);
@@ -2160,7 +2167,9 @@ window.addEventListener("hashchange", handleClipsHash);
 
 $("btn-teams-toggle").addEventListener("click", () => {
   const el = $("picker-card");
-  el.style.display = el.style.display === "none" ? "block" : "none";
+  const nextOpen = el.style.display === "none";
+  el.style.display = nextOpen ? "block" : "none";
+  if (nextOpen) pushNavStep();
 });
 $("btn-picker-done").addEventListener("click", () => {
   $("picker-card").style.display = "none";
@@ -2220,13 +2229,204 @@ $("btn-jump-live").addEventListener("click", () => {
   if (row) row.scrollIntoView({ behavior: "smooth", block: "center" });
 });
 
-$("btn-season").addEventListener("click", () => { $("season-modal").style.display = "flex"; });
+$("btn-season").addEventListener("click", () => { $("season-modal").style.display = "flex"; pushNavStep(); });
 $("btn-close-season").addEventListener("click", () => { $("season-modal").style.display = "none"; });
 $("season-modal").addEventListener("click", e => { if (e.target === $("season-modal")) $("season-modal").style.display = "none"; });
 
-$("btn-share-update").addEventListener("click", () => { $("update-modal").style.display = "flex"; });
+$("btn-share-update").addEventListener("click", () => { $("update-modal").style.display = "flex"; pushNavStep(); });
 $("btn-close-update").addEventListener("click", () => { $("update-modal").style.display = "none"; });
 $("update-modal").addEventListener("click", e => { if (e.target === $("update-modal")) $("update-modal").style.display = "none"; });
+
+// ── Smart Back Navigation & Exit Confirmation Guard ─────────────────────────
+let allowBrowserExit = false;
+let lastNavPushAt = 0;
+let lastKnownHash = location.hash || "";
+let exitFallbackTimer = null;
+
+function getNavDepth() {
+  return (history.state && history.state.jasApp && typeof history.state.depth === "number")
+    ? history.state.depth
+    : 0;
+}
+
+function canPushNavState() {
+  return !navigator.userActivation || navigator.userActivation.hasBeenActive;
+}
+
+function isExitModalOpen() {
+  const modal = $("exit-modal");
+  return Boolean(modal && modal.style.display !== "none");
+}
+
+function armNavGuard() {
+  if (allowBrowserExit || isExitModalOpen() || !canPushNavState()) return;
+  if (getNavDepth() === 0) {
+    history.pushState({ jasApp: 1, role: "guard", depth: 1 }, "", location.href);
+    lastNavPushAt = Date.now();
+  }
+}
+
+function pushNavStep(maxDepth = 4) {
+  if (allowBrowserExit || isExitModalOpen() || !canPushNavState()) return;
+  if (Date.now() - lastNavPushAt < 250 && getNavDepth() >= 1) return;
+  if (getNavDepth() < maxDepth) {
+    history.pushState({ jasApp: 1, role: "guard", depth: getNavDepth() + 1 }, "", location.href);
+    lastNavPushAt = Date.now();
+  }
+}
+
+function openExitModal() {
+  if (exitFallbackTimer) { clearTimeout(exitFallbackTimer); exitFallbackTimer = null; }
+  const hint = $("exit-modal-hint");
+  if (hint) { hint.textContent = ""; hint.style.display = "none"; }
+  const modal = $("exit-modal");
+  if (modal) modal.style.display = "flex";
+  const stayBtn = $("btn-exit-stay");
+  if (stayBtn) stayBtn.focus();
+}
+
+function closeExitModalStay() {
+  if (exitFallbackTimer) { clearTimeout(exitFallbackTimer); exitFallbackTimer = null; }
+  allowBrowserExit = false;
+  const modal = $("exit-modal");
+  const hint = $("exit-modal-hint");
+  if (modal) modal.style.display = "none";
+  if (hint) { hint.textContent = ""; hint.style.display = "none"; }
+  if (getNavDepth() === 0) {
+    history.pushState({ jasApp: 1, role: "guard", depth: 1 }, "", location.href);
+    lastNavPushAt = Date.now();
+  }
+}
+
+function confirmBrowserExit() {
+  allowBrowserExit = true;
+  const modal = $("exit-modal");
+  if (modal) modal.style.display = "none";
+  if (exitFallbackTimer) { clearTimeout(exitFallbackTimer); exitFallbackTimer = null; }
+  const stepsBack = getNavDepth() + 1;
+  history.go(-stepsBack);
+  exitFallbackTimer = setTimeout(() => {
+    try { window.close(); } catch (_) {}
+    exitFallbackTimer = setTimeout(() => {
+      exitFallbackTimer = null;
+      allowBrowserExit = false;
+      if (getNavDepth() === 0 && canPushNavState()) {
+        history.pushState({ jasApp: 1, role: "guard", depth: 1 }, "", location.href);
+        lastNavPushAt = Date.now();
+      }
+      const m = $("exit-modal");
+      const h = $("exit-modal-hint");
+      if (h) {
+        h.textContent = "No previous page in this tab — close this tab or switch apps to exit.";
+        h.style.display = "block";
+      }
+      if (m) m.style.display = "flex";
+      const stayBtn = $("btn-exit-stay");
+      if (stayBtn) stayBtn.focus();
+    }, 150);
+  }, 350);
+}
+
+function initBackNavigationGuard() {
+  if (!history.state || !history.state.jasApp) {
+    history.replaceState({ jasApp: 1, role: "base", depth: 0 }, "", location.href);
+  }
+  ["pointerup", "click", "keydown", "touchend"].forEach(evt => {
+    window.addEventListener(evt, armNavGuard, { capture: true, passive: true });
+  });
+
+  window.addEventListener("popstate", () => {
+    if (allowBrowserExit) return;
+    const curHash = location.hash || "";
+    if (curHash !== lastKnownHash) {
+      lastKnownHash = curHash;
+      return;
+    }
+    if (isExitModalOpen()) {
+      confirmBrowserExit();
+      return;
+    }
+
+    let handled = false;
+    const seasonModal = $("season-modal");
+    const updateModal = $("update-modal");
+    const pickerCard = $("picker-card");
+    const playerCard = $("clips-player-card");
+
+    if (seasonModal && seasonModal.style.display !== "none") {
+      seasonModal.style.display = "none";
+      handled = true;
+    } else if (updateModal && updateModal.style.display !== "none") {
+      updateModal.style.display = "none";
+      handled = true;
+    } else if (pickerCard && pickerCard.style.display !== "none") {
+      pickerCard.style.display = "none";
+      handled = true;
+    } else if (currentViewMode === "clips" && (pubActiveKey || (playerCard && playerCard.style.display !== "none"))) {
+      closePublicPlayer();
+      handled = true;
+    } else if (currentViewMode === "clips" && pubActiveEv !== null) {
+      pubActiveEv = null;
+      pubActiveDay = null;
+      pubActiveHall = "all";
+      pubSearch = "";
+      renderPublicClips();
+      window.scrollTo({ top: 0, behavior: "instant" });
+      handled = true;
+    } else if (currentViewMode !== "hub") {
+      setViewMode("hub", true, { skipHistory: true });
+      handled = true;
+    } else if (window.scrollY > 180) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      handled = true;
+    }
+
+    if (handled) {
+      if (getNavDepth() === 0) {
+        history.pushState({ jasApp: 1, role: "guard", depth: 1 }, "", location.href);
+        lastNavPushAt = Date.now();
+      }
+      return;
+    }
+
+    openExitModal();
+  });
+
+  window.addEventListener("pageshow", e => {
+    if (e.persisted) {
+      allowBrowserExit = false;
+      if (exitFallbackTimer) { clearTimeout(exitFallbackTimer); exitFallbackTimer = null; }
+      const modal = $("exit-modal");
+      const hint = $("exit-modal-hint");
+      if (modal) modal.style.display = "none";
+      if (hint) { hint.textContent = ""; hint.style.display = "none"; }
+    }
+  });
+
+  const stayBtn = $("btn-exit-stay");
+  const leaveBtn = $("btn-exit-leave");
+  const exitModal = $("exit-modal");
+  if (stayBtn) stayBtn.addEventListener("click", closeExitModalStay);
+  if (leaveBtn) leaveBtn.addEventListener("click", confirmBrowserExit);
+  if (exitModal) {
+    exitModal.addEventListener("click", e => {
+      if (e.target === exitModal) closeExitModalStay();
+    });
+  }
+
+  window.addEventListener("keydown", e => {
+    if (e.key !== "Escape") return;
+    if (isExitModalOpen()) {
+      closeExitModalStay();
+    } else if ($("season-modal") && $("season-modal").style.display !== "none") {
+      $("season-modal").style.display = "none";
+    } else if ($("update-modal") && $("update-modal").style.display !== "none") {
+      $("update-modal").style.display = "none";
+    }
+  });
+}
+
+initBackNavigationGuard();
 
 setInterval(() => {
   if (APP_DATA) renderAll();
